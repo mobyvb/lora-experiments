@@ -10,9 +10,9 @@ CLI 1.10.2, server 1.32.3). Mark each step when you run it and note surprises he
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
 
-Not written yet: the radio bridge and a gateway entry point for the workflow
-worker. `setup.sh` installs stubs for both (step 6). It installs the real
-coordinator board, and the `meshflows` package into `/opt/mesh/venv`.
+`setup.sh` installs the real radio bridge (`meshbridge`), workflow worker
+(`meshflows`) and coordinator board into `/opt/mesh/venv`. None of it has run
+on the mini PC yet.
 
 ## 0. Prepare (this Mac)
 - Download Ubuntu Server 24.04 LTS ISO onto the Ventoy stick (or use the
@@ -62,10 +62,12 @@ sudo ./scripts/setup.sh
 ```
 It installs packages, removes brltty, disables ModemManager, creates the
 `mesh` user (in `dialout`), installs the pinned Temporal CLI, creates
-`/opt/mesh/venv` from wheels built into `/opt/mesh/wheelhouse` (`meshflows`
-and `coordinator-board` from this checkout), installs the coordinator board
-launcher and **stub** bridge/worker scripts, drops the service files, and
-enables all four services. Re-run it after `git pull` to update the venv. Check:
+`/opt/mesh/venv` from wheels built into `/opt/mesh/wheelhouse` (`meshflows`,
+`meshbridge` and `coordinator-board` from this checkout), installs the three
+launchers into `/opt/mesh/bin`, drops the service files, and enables and
+restarts all four services. Re-run it after `git pull` to pick up new code
+(an existing `/etc/mesh/mesh.env` is kept; diff it against `config/mesh.env`
+for new variables). Check:
 ```bash
 ./scripts/verify.sh
 ```
@@ -88,8 +90,8 @@ until step 4; with no radio, treat the other checks as the pass criteria.)
 3. Confirm: `ls -l /dev/t3-gw1` points at ttyUSB0 and group is dialout.
 4. Unplug and replug, then reboot, and confirm the link returns. Moving the
    T3 to another port intentionally breaks the name (re-run the script).
-5. Restart the bridge slot: `sudo systemctl restart mesh-radio-bridge`
-   (stub should now stay up).
+5. Restart the bridge: `sudo systemctl restart mesh-radio-bridge` and watch
+   `journalctl -u mesh-radio-bridge -f`.
 
 ## 5. Web UI from a laptop on the LAN
 The dev server binds 0.0.0.0 with no auth, so restrict it to the LAN:
@@ -100,20 +102,22 @@ sudo ufw enable
 Coordinator board (built in [`coordinator-board/`](../coordinator-board/README.md)):
 service `mesh-coordinator-board`, port 8080 (`COORDINATOR_PORT` in mesh.env), at
 `http://<mini-pc-ip>:8080`. It listens on 0.0.0.0 and is started by
-`/opt/mesh/bin/coordinator-board` (a stub until you install it, see the board's
-README).
+`/opt/mesh/bin/coordinator-board`.
 From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
 (mDNS via avahi; works with no internet). A CLI/worker on another machine:
 `TEMPORAL_ADDRESS=<mini-pc-ip>:7233`.
 
-## 6. Replace the stubs
-Once they exist, put the real programs at `/opt/mesh/bin/radio-bridge` (bridge + `send_text`
-worker on `radio-gw1`) and `/opt/mesh/bin/workflow-worker` (task queue
-`mesh-workflows`), executable by `mesh`; use `/opt/mesh/venv/bin/python`.
-Config comes from `/etc/mesh/mesh.env`. The entry-point commands come from
-the workflows thread. After changing code: re-run `setup.sh` if Python
-packages changed, then `sudo systemctl restart <unit>`.
-Logs: `journalctl -u temporal-dev -f`.
+## 6. Services and code updates
+| Unit | Program | Needs |
+|---|---|---|
+| `mesh-radio-bridge` | `/opt/mesh/bin/radio-bridge` (`meshbridge`: serial owner, `send_text` worker on `RADIO_TASK_QUEUE`) | `/dev/t3-gw1`; without a T3 the unit waits and restarts, which is expected in the no-radio tests |
+| `mesh-workflow-worker` | `/opt/mesh/bin/workflow-worker` (`meshflows`, queue `WORKFLOW_TASK_QUEUE`) | the dev server |
+| `mesh-coordinator-board` | `/opt/mesh/bin/coordinator-board` | the dev server |
+
+Settings live in `/etc/mesh/mesh.env` (`RADIO_PORT`, `TEMPORAL_ADDRESS`,
+`TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`,
+`ACK_TIMEOUT`, `ACCEPT_IMPLICIT_ACK`, `COORDINATOR_PORT`). After a
+`git pull`, re-run `setup.sh`. Logs: `journalctl -u <unit> -f`.
 
 ## 7. Acceptance tests (the "done" criteria)
 Needs no radios: A, B and C. Only D needs the T3.
