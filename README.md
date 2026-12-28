@@ -4,7 +4,9 @@ Off-grid community emergency communications. Meshtastic LoRa radios carry short
 text; Temporal workflows on a gateway machine run the multi-step processes on top
 (welfare roll-call, help-request dispatch).
 
-**Nothing here has been flashed or run on radio or microcontroller hardware yet.**
+**Status:** four radios (two T3s, two Cardputers) are flashed and message each
+other on a private channel. The gateway services, workflows and Help Box have not
+run on real hardware yet.
 
 ## Why Temporal
 
