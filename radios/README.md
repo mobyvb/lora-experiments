@@ -184,19 +184,19 @@ Caveats:
 
 | ID | Type | Variant | Firmware | Node ID | Name | Notes |
 |---|---|---|---|---|---|---|
-| T3-1 | T3 v1.6.1 | ? | ? | `!` | | Gateway (planned) |
-| T3-2 | T3 v1.6.1 | ? | ? | `!` | | |
-| T3-3 | T3 v1.6.1 | ? | ? | `!` | | Help Box radio (likely) |
-| CP-1 | Cardputer-ADV | n/a | ? | `!` | | Meshtastic preinstalled |
-| CP-2 | Cardputer-ADV | n/a | ? | `!` | | |
-| CP-3? | Cardputer-ADV | n/a | ? | `!` | | |
+| T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
+| T3-2 | T3 v1.6.1 | 868/915 combined, run as US | ? | `!?` | t3-relay | Relay |
+| T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
+| CP-1 | Cardputer (build `m5stack_cardputer`) | n/a | ? | `!02e96640` | cp-1 | Meshtastic preinstalled; reports hwModel `HELTEC_MESH_SOLAR` |
+| CP-2 | Cardputer-ADV | n/a | 2.7.22 | `!857853d0` | cp-2 | |
+| CP-3? | ? | n/a | ? | `!?` | | |
 
 ## Results
 
 | Result | Value |
 |---|---|
 | T3 frequency variants | first T3 is the combined 868/915 board; runs as region US |
-| Cardputer to Cardputer messaging | not yet tested |
+| Cardputer to Cardputer messaging | works (cp-1, cp-2) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
 | Max range, gateway only | not yet measured |
 | Max range, with relay | not yet measured |
