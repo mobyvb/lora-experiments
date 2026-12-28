@@ -86,6 +86,11 @@ Never write the PSK or channel URL into this repo or your notes.
    ```
 2. On every other node: `meshtastic --seturl "<url>"`. The URL also carries the
    LoRa region and preset; re-check with `--info`.
+3. On every node, pin the frequency slot: `meshtastic --set lora.channel_num 103`.
+   The slot is normally hashed from the channel name; one Cardputer-ADV (firmware
+   2.7.22) tuned to the default slot instead and heard nothing. 103 is the 1-indexed
+   slot for `mesh-lab` (927.625 MHz) and must be recomputed if the name changes. Compare
+   the frequency in the Cardputer menu across nodes.
 
 - The Cardputer can't join channels on-device (docs: phone/web only), but the CLI
   over USB-C works.
