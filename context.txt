@@ -1,0 +1,53 @@
+workflows thread notes
+======================
+
+Decision (Moby, 2026-12-28): all Python. Not yet in top-level context.txt;
+shared decisions go there only after Moby confirms for the group.
+
+Layout
+- meshflows/models.py      dataclasses, queue names, status constants
+- meshflows/workflows.py   RollCall / HouseholdCheck / DispatchRequest
+- meshflows/activities.py  local activities: load_roster, rank_volunteers
+- meshflows/router.py      inbound text -> signal (the bridge calls this)
+- meshflows/simulator.py   SimRadio: send_text on radio-gw1, scripted nodes
+- meshflows/worker.py      both workers + demo scenario in one process
+- meshflows/demo.py, inject.py, roster.json
+- tests/                   6 tests against WorkflowEnvironment.start_local
+
+Contracts the real bridge must match
+- send_text(node: str, text: str) -> None on queue radio-gw1; raise on no
+  ack (retryable). Workflow retry: 5 attempts, 2s..30s backoff (Tuning).
+- Inbound: call router.route_inbound(client, node, text, packet_id, lat, lon).
+  It owns parsing and the routing table; bridge only supplies packet fields.
+- Roll-call workflow ID is the fixed "rollcall-active" (replies signal it
+  by ID, so the bridge needn't know the roll-call). Signal: reply(Msg).
+- NEED starts req-<4 hex of packet id> by signal-with-start (signal
+  "requested"), REJECT_DUPLICATE reuse policy so a closed request is never
+  restarted by a late duplicate. Y/N -> volunteer_reply, DONE -> done.
+- Workflows also dedupe by packet_id, so the bridge dedupe is not load-bearing.
+
+Behaviour notes
+- Household: ping, wait reply_timeout, re-ping (max_pings=2), then escalate
+  to nearest reachable volunteer (one send, no ack from the volunteer).
+  HELP/HURT replies also escalate. A ping whose send exhausts retries
+  counts as a ping and skips that wait.
+- Dispatch: offer to volunteers nearest first; N or timeout moves on; one
+  pass only; none left -> UNASSIGNED and the coordinator is texted. After
+  accept, waits for DONE (done_timeout) else STALE.
+- Late answers from a volunteer who is no longer the current offer are ignored.
+- Restart caveat: a reply arriving while the workflow worker is down is
+  forwarded parent->child only after restart, so a child timer that expired
+  meanwhile wins and the household is re-pinged. Harmless, noted in test.
+
+Run (Moby drives)
+  terminal 1: temporal server start-dev --db-filename state.db
+  terminal 2: cd temporal-lora/workflows && .venv/bin/python -m meshflows.worker
+  terminal 3: .venv/bin/python -m meshflows.demo rollcall   (then dispatch)
+  Web UI http://localhost:8233 ; manual reply: python -m meshflows.inject '!h3' OK
+  Tests: .venv/bin/python -m pytest -q   (spawns its own dev server)
+  Setup: python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
+
+Open
+- Request code = 16 bits of packet id; collision of a past code rejects a
+  new request ("duplicate"). A workflow-assigned counter would fix it.
+- No GetVersion gating yet: fine while nothing long-lived runs.

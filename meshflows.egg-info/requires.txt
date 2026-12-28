@@ -1,0 +1,5 @@
+temporalio>=1.38
+
+[test]
+pytest
+pytest-asyncio

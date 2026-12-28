@@ -1,0 +1,69 @@
+"""Inbound text to workflow signals; the radio bridge calls this per received packet."""
+
+from temporalio.client import Client
+from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+from temporalio.exceptions import WorkflowAlreadyStartedError
+from temporalio.service import RPCError, RPCStatusCode
+
+from meshflows import models as m
+from meshflows.workflows import DispatchRequestWorkflow, RollCallWorkflow
+
+_KINDS = {m.OK, m.HELP, m.HURT, m.NEED, m.YES, m.NO, m.DONE}
+
+
+def parse(text: str) -> tuple[str, str] | None:
+    parts = text.strip().split(None, 1)
+    if not parts or parts[0].upper() not in _KINDS:
+        return None
+    return parts[0].upper(), parts[1].strip() if len(parts) > 1 else ""
+
+
+def request_code(packet_id: int) -> str:
+    return f"{packet_id & 0xFFFF:04x}"
+
+
+async def route_inbound(
+    client: Client,
+    node: str,
+    text: str,
+    packet_id: int,
+    *,
+    lat: float | None = None,
+    lon: float | None = None,
+    tuning: m.Tuning | None = None,
+    mesh_queue: str = m.MESH_QUEUE,
+    rollcall_id: str = m.ROLLCALL_ID,
+) -> str:
+    """Returns what happened: signaled, started, duplicate, ignored or no_workflow."""
+    parsed = parse(text)
+    if parsed is None:
+        return "ignored"
+    kind, arg = parsed
+    msg = m.Msg(node, packet_id, kind, arg, lat, lon)
+
+    try:
+        if kind in (m.OK, m.HELP, m.HURT):
+            await client.get_workflow_handle(rollcall_id).signal(RollCallWorkflow.reply, msg)
+            return "signaled"
+        if kind == m.NEED:
+            await client.start_workflow(
+                DispatchRequestWorkflow.run,
+                m.DispatchInput(request_code(packet_id), tuning or m.Tuning()),
+                id=f"req-{request_code(packet_id)}",
+                task_queue=mesh_queue,
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                start_signal="requested",
+                start_signal_args=[msg],
+            )
+            return "started"
+        handle = client.get_workflow_handle(f"req-{arg.lower()}")
+        signal = DispatchRequestWorkflow.done if kind == m.DONE else DispatchRequestWorkflow.volunteer_reply
+        await handle.signal(signal, msg)
+        return "signaled"
+    except WorkflowAlreadyStartedError:
+        return "duplicate"
+    except RPCError as e:
+        if e.status in (RPCStatusCode.NOT_FOUND, RPCStatusCode.FAILED_PRECONDITION):
+            return "no_workflow"
+        raise
