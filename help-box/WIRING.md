@@ -109,25 +109,9 @@ config changes; wait for it before the next command.
    ```
 
 3. Private primary channel. TEXTMSG always broadcasts on channel 0, so channel 0 must be the
-   community's private channel, never the default public one. Every node needs the same
-   channel. Copy it from the gateway T3 instead of generating a new key per box:
-
-   ```bash
-   meshtastic --port /dev/cu.usbserial-GATEWAY --info
-   ```
-
-   Copy the "Primary channel URL" from that output, then on the Help Box T3:
-
-   ```bash
-   meshtastic --port /dev/cu.usbserial-XXXX --seturl 'https://meshtastic.org/e/#...'
-   ```
-
-   `--seturl` replaces the LoRa config and all channels. Only if no private channel exists yet,
-   create one on the gateway first:
-
-   ```bash
-   meshtastic --port /dev/cu.usbserial-GATEWAY --ch-set name Community --ch-set psk random --ch-index 0
-   ```
+   community's private channel, never the default public one. Set it up as
+   [radios/README.md](../radios/README.md) describes (section 3, "Private channel"), the one place
+   channels are created; the Help Box T3 joins it like every other node.
 
 4. Check it took:
 
