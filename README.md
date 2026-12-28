@@ -83,3 +83,9 @@ hardware is left as an exercise for the reader.
    [coordinator-board/](coordinator-board/README.md).
 
 Never commit channel keys, channel URLs or a real household roster.
+
+## License
+
+[MIT](LICENSE). The bridge and radio scripts import the
+[meshtastic](https://github.com/meshtastic/python) Python library, which is
+GPL-3.0; distributing them bundled with it falls under GPL-3.0 terms.
