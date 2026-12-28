@@ -57,5 +57,4 @@ Implemented by [bridge/](../bridge/README.md); it replaces `meshflows/simulator.
 - Workflows also dedupe by packet ID.
 
 The Help Box needs more from the bridge and workflows than this:
-[protocol](../docs/protocol.md). Design notes and the pending-changes plan are in
-[context.txt](context.txt).
+[protocol](../docs/protocol.md).

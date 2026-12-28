@@ -1,7 +1,5 @@
 # Decisions and open questions
 
-Research notes (private): https://claude.ai/artifact/QLNeKpEZMpFoLKSEYc1iqn
-
 ## Confirmed
 
 | Status | Decision |
@@ -40,22 +38,6 @@ Research notes (private): https://claude.ai/artifact/QLNeKpEZMpFoLKSEYc1iqn
 | Open | What send retry backoff respects airtime on US 915 MHz? |
 | Open | How a roll-call or drill is started besides the coordinator page |
 
-Details and suggested order: [workflows/context.txt](../workflows/context.txt).
-
-### Coordinator board requests to the workflows
-
-All open proposals.
-
-| # | Request | Board constant in `board/temporal_backend.py` |
-|---|---|---|
-| 1 | `RollCallInput` drill flag that sends RCD and never escalates | `DRILL_INPUT_FIELD` |
-| 2 | Per-household query keyed by node ID: status, last press time and code, escalated-to and accepted | `HOUSEHOLDS_QUERY` |
-| 3 | "visited" signal to stop escalating | `VISITED_SIGNAL` |
-| 4 | Dispatch status query adds requester node, need, timestamps, volunteer name; optionally a `RequesterNode` search attribute | |
-| 5 | Box health source: last heard and battery per node | |
-| 6 | Storage for last OK outside a roll-call | |
-| 7 | One roster read by both board and workflows | |
-
 ### Hardware and gateway
 
 | Status | Question |
@@ -68,18 +50,4 @@ All open proposals.
 | Open | T3 battery connector: sources say 1.25 mm, the schematic says PH 2.0 mm. Measure, and check polarity |
 | Open | Beelink BIOS setting for power-on after AC loss |
 | Open | Is SQLite `synchronous=FULL` needed? |
-| Open | Private channel name: the radio runbook uses `mesh-lab`, the Help Box wiring doc `Community`. Pick one |
-
-## Known gaps between components
-
-From a cross-check of all components (Dec 28, 2026). Fix these before an end-to-end test.
-
-| Gap | Where | Owner |
-|---|---|---|
-| The radio bridge doesn't send box `ACK`s or handle telemetry yet (waits on the message codes) | [bridge/](../bridge/README.md) | Workflows |
-| Workflows don't speak the box protocol yet: ping text isn't `RC <id>`, nothing sends `ACK`, BOOT ignored, HELP/HURT outside a roll-call dropped | `workflows/meshflows/router.py`, `workflows.py` vs `help-box/help_box/protocol.h` | Workflows, after the message codes are decided |
-| The parser must still accept free text (`HELP water`, `NEED ...`) from Cardputers | `workflows/meshflows/router.py` | Workflows |
-| Second-gateway failover is marked not implemented; it needs a fourth radio and workflow support | `gateway/README.md` | Later |
-| Roster has no device type, so a Cardputer household would get a bare `RC ab12` | roster plan | Workflows |
-| Gateway short name `GW1` proposed but not set anywhere; the box accepts any sender | `radios/README.md`, `help-box/help_box/help_box.ino` | Confirm, then radios and help-box |
-| No owner for an end-to-end test of radio, bridge, workflows and board | | Unassigned |
+| Open | Confirm the private channel name `mesh-lab` |
