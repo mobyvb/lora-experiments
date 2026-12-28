@@ -79,7 +79,6 @@ From a cross-check of all components (Dec 28, 2026). Fix these before an end-to-
 | The radio bridge doesn't send box `ACK`s or handle telemetry yet (waits on the message codes) | [bridge/](../bridge/README.md) | Workflows |
 | Workflows don't speak the box protocol yet: ping text isn't `RC <id>`, nothing sends `ACK`, BOOT ignored, HELP/HURT outside a roll-call dropped | `workflows/meshflows/router.py`, `workflows.py` vs `help-box/help_box/protocol.h` | Workflows, after the message codes are decided |
 | The parser must still accept free text (`HELP water`, `NEED ...`) from Cardputers | `workflows/meshflows/router.py` | Workflows |
-| `setup.sh` and the systemd units still use stubs for the bridge and worker launchers | `gateway/` | Gateway |
 | Second-gateway failover is marked not implemented; it needs a fourth radio and workflow support | `gateway/README.md` | Later |
 | Roster has no device type, so a Cardputer household would get a bare `RC ab12` | roster plan | Workflows |
 | Gateway short name `GW1` proposed but not set anywhere; the box accepts any sender | `radios/README.md`, `help-box/help_box/help_box.ino` | Confirm, then radios and help-box |
