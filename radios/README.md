@@ -34,6 +34,10 @@ stable (not alpha/beta) firmware version on all nodes.
 
 Verify with `meshtastic --info` (firmware version, hardware model, region).
 
+**Record each radio's node ID right after flashing.** `meshtastic --info` prints it
+as `!xxxxxxxx` (the `"id"` under `Owner`/`My info`); copy it into the inventory
+below. The roster and the Help Box gateway check need the real IDs.
+
 ## 2. Common config
 
 Run per device over USB (add `--port` if several are plugged in). Verify setting
@@ -156,6 +160,17 @@ Caveats:
   under about 1.5 m/s, or a point can be off by up to 45 m.
 - A packet heard both directly and via relay shows as whichever copy arrived first.
 - `hops_taken` needs the sender's `hop_start` (firmware 2.3 or later).
+
+## Inventory
+
+| ID | Type | Variant | Firmware | Node ID | Name | Notes |
+|---|---|---|---|---|---|---|
+| T3-1 | T3 v1.6.1 | ? | ? | `!` | | Gateway (planned) |
+| T3-2 | T3 v1.6.1 | ? | ? | `!` | | |
+| T3-3 | T3 v1.6.1 | ? | ? | `!` | | Help Box radio (likely) |
+| CP-1 | Cardputer-ADV | n/a | ? | `!` | | Meshtastic preinstalled |
+| CP-2 | Cardputer-ADV | n/a | ? | `!` | | |
+| CP-3? | Cardputer-ADV | n/a | ? | `!` | | |
 
 ## Results
 
