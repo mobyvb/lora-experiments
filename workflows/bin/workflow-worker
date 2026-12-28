@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${MESH_PYTHON:-/opt/mesh/venv/bin/python}" -m meshflows.workflow_worker

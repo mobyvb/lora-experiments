@@ -124,3 +124,9 @@ async def test_worker_restart_mid_rollcall(env):
         async with r.mesh_worker():
             result = await handle.result()
     assert result.statuses == {"h1": m.OK, "h2": m.ESCALATED}
+
+
+def test_roll_call_id_fits_the_help_box_limit():
+    rc = m.new_roll_call_id(1798477004)
+    assert int(rc, 36) == 1798477004
+    assert rc.isalnum() and len(rc) <= 8

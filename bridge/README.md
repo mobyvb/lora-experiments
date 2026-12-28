@@ -1,0 +1,48 @@
+# Radio bridge
+
+One process owns the gateway T3's serial port (Meshtastic Python library) and
+does both directions:
+
+- **Out:** hosts `send_text(node, text)` on `RADIO_TASK_QUEUE` (concurrency 1). It
+  sends a DM with want_ack and returns when the destination acks. A NAK or no
+  ack within `ACK_TIMEOUT` raises, so the workflow retries. An ack from the
+  local radio only means a relay was heard; it is not enough unless
+  `ACCEPT_IMPLICIT_ACK=1`.
+- **In:** each received text goes to `meshflows.router.route_inbound` with the
+  sender's last known position. Repeats of the same (sender, packet id) within
+  10 minutes are dropped, recorded only after the signal call succeeds.
+- If the serial connection drops, the process exits non-zero and systemd
+  restarts it.
+
+Not here yet: the Help Box protocol (ACK replies, BOOT, telemetry), pending
+decisions in [docs/decisions.md](../docs/decisions.md).
+
+## Install and run
+
+```bash
+python3 -m venv /opt/mesh/venv
+/opt/mesh/venv/bin/pip install ./workflows ./bridge
+```
+
+Launcher: [bin/radio-bridge](bin/radio-bridge), installed as
+`/opt/mesh/bin/radio-bridge`. It runs `python -m meshbridge` and reads
+`RADIO_PORT`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`,
+`RADIO_TASK_QUEUE`, plus optional `ACK_TIMEOUT` (seconds, keep it below the
+workflow's 30 s send timeout) and `ACCEPT_IMPLICIT_ACK`.
+
+## Tests
+
+```bash
+cd workflows && python3 -m venv .venv && .venv/bin/pip install -e '.[test]' -e '../bridge[test]'
+cd ../bridge && ../workflows/.venv/bin/python -m pytest -q
+```
+
+They use `meshbridge.fake.FakeInterface` instead of a serial port; one test runs
+the real workflows against it.
+
+## First run on hardware (Moby)
+
+1. `temporal server start-dev --db-filename state.db`
+2. `cd workflows && .venv/bin/python -m meshflows.workflow_worker`
+3. `RADIO_PORT=/dev/cu.usbserial-XXXX .venv/bin/python -m meshbridge`
+4. From a Cardputer, send `NEED water`; watch `req-<code>` in http://localhost:8233.

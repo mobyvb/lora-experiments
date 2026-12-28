@@ -4,7 +4,6 @@ import asyncio
 import os
 import random
 import sys
-import time
 
 from temporalio.client import Client
 
@@ -21,7 +20,7 @@ def link(workflow_id: str) -> str:
 
 
 async def rollcall(client: Client) -> None:
-    roll_call_id = f"rc-{int(time.time())}"
+    roll_call_id = m.new_roll_call_id()
     handle = await client.start_workflow(
         RollCallWorkflow.run,
         m.RollCallInput(roll_call_id, DEMO_TUNING),

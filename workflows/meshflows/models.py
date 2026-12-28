@@ -1,3 +1,5 @@
+import string
+import time
 from dataclasses import dataclass, field
 
 MESH_QUEUE = "mesh-workflows"
@@ -104,3 +106,16 @@ class DispatchResult:
     status: str
     volunteer_id: str | None
     offered: list[str]
+
+
+_BASE36 = string.digits + string.ascii_lowercase
+
+
+def new_roll_call_id(now: float | None = None) -> str:
+    """Base36 of the unix time: 6 alphanumerics, within the Help Box's 8-char RC id limit."""
+    n = int(time.time() if now is None else now)
+    out = ""
+    while n:
+        n, r = divmod(n, 36)
+        out = _BASE36[r] + out
+    return out or "0"
