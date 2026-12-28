@@ -1,8 +1,8 @@
 # Radios
 
 Flash the T3s and Cardputers, put them on one private channel, and test messaging
-and range. **Untested: nothing has been flashed or run on a real radio.**
-`plot_map.py` has only been tried on a sample CSV. Inventory:
+and range. One T3 and one Cardputer have been flashed and tested, and `packet_logger.py` is
+verified on real packets. `plot_map.py` has only been tried on a sample CSV. Inventory:
 [docs/hardware.md](../docs/hardware.md).
 
 ## Setup (laptop)
@@ -189,8 +189,8 @@ Caveats:
 
 | Result | Value |
 |---|---|
-| T3 frequency variants | not yet checked |
+| T3 frequency variants | first T3 is the combined 868/915 board; runs as region US |
 | Cardputer to Cardputer messaging | not yet tested |
-| Cardputer to T3 messaging | not yet tested |
+| Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
 | Max range, gateway only | not yet measured |
 | Max range, with relay | not yet measured |
