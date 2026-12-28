@@ -32,7 +32,7 @@ flowchart LR
   end
   gwt3[Gateway T3]
   subgraph gw[Gateway machine]
-    bridge["Radio bridge (planned)"]
+    bridge["Radio bridge"]
     server[(Temporal dev server + SQLite)]
     worker[Workflow worker]
     board[Coordinator web page]
@@ -55,7 +55,7 @@ port.
 | [radios/](radios/README.md) | Radio setup runbook, packet logger, range-test map | Untested on hardware (map script tried on a sample CSV) |
 | [gateway/](gateway/README.md) | Mini PC OS, systemd services, udev rule, setup scripts | Untested on hardware |
 | [workflows/](workflows/README.md) | Roll-call and dispatch workflows with a simulated radio | Built in simulation |
-| radio bridge | Replaces the simulated radio; owns the gateway T3 | Planned |
+| [bridge/](bridge/README.md) | Radio bridge: owns the gateway T3, `send_text` with ack, inbound text to the workflows | Built and tested against a fake radio; untested on hardware |
 | [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Built in simulation; untested on hardware |
 | [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Built in simulation; not deployed |
 
@@ -75,8 +75,8 @@ hardware is left as an exercise for the reader.
    [gateway/](gateway/README.md).
 3. **Workflows in simulation.** Run the dev server, worker, demos and tests; no
    radio needed: [workflows/](workflows/README.md).
-4. **Connect the radio bridge.** Not written yet. Build it to the contract in
-   [workflows/](workflows/README.md#radio-bridge-contract-planned).
+4. **Connect the radio bridge.** Plug the gateway T3 into the gateway machine
+   and run the bridge: [bridge/](bridge/README.md).
 5. **Help Box.** Wire, configure the T3, flash the sketch:
    [help-box/](help-box/README.md).
 6. **Coordinator page.** Run it on a laptop, then on the gateway:
