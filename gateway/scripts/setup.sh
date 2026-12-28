@@ -10,7 +10,7 @@ repo=$(cd "$here/.." && pwd)
 
 apt-get update
 apt-get install -y python3-venv python3-pip avahi-daemon ufw curl ca-certificates
-# brltty claims CP210x serial chips; ModemManager probes them.
+# brltty claims CP210x/CH34x serial chips; ModemManager probes them.
 apt-get remove -y brltty || true
 systemctl disable --now ModemManager 2>/dev/null || true
 
@@ -51,5 +51,5 @@ systemctl restart temporal-dev.service mesh-workflow-worker.service mesh-radio-b
 
 cat <<MSG
 Done. Next: sudo ufw allow from <LAN CIDR> to any port 22,7233,8080,8233 proto tcp && sudo ufw enable
-Then plug in the T3 and run scripts/make-udev-rule.sh /dev/ttyUSB0 t3-gw1
+Then plug in the T3 and run scripts/make-udev-rule.sh /dev/ttyUSB0 t3-gw1  (or ttyACM0)
 MSG
