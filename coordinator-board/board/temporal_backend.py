@@ -18,6 +18,18 @@ from temporalio.service import RPCError, RPCStatusCode
 from board import model as m
 from board.backend import ActionError
 
+_BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def roll_call_id(now: float) -> str:
+    """Base36 of the Unix time: 6 alphanumerics, within the Help Box's 8-character limit."""
+    n, out = int(now), ""
+    while True:
+        n, r = divmod(n, 36)
+        out = _BASE36[r] + out
+        if n == 0:
+            return out
+
 ROLLCALL_WORKFLOW = "RollCallWorkflow"
 ROLLCALL_ID = "rollcall-active"
 TASK_QUEUE = "mesh-workflows"
@@ -139,7 +151,7 @@ class TemporalBackend:
 
     async def start_roll_call(self, drill: bool) -> str:
         """Start a real roll-call; drills are refused until the workflow has them."""
-        arg = {"roll_call_id": f"rc-{int(time.time())}"}
+        arg = {"roll_call_id": roll_call_id(time.time())}
         if drill:
             # A drill without the flag would be a real roll-call and page volunteers.
             if DRILL_INPUT_FIELD is None:
