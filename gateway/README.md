@@ -11,14 +11,15 @@ Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
 
 Not written yet: the radio bridge and a gateway entry point for the workflow
-worker. `setup.sh` installs stubs for both, and for the coordinator board until
-you replace it (step 6).
+worker. `setup.sh` installs stubs for both (step 6). It installs the real
+coordinator board, and the `meshflows` package into `/opt/mesh/venv`.
 
 ## 0. Prepare (this Mac)
 - Download Ubuntu Server 24.04 LTS ISO onto the Ventoy stick (or use the
   Ubuntu 24 ISO already there).
-- Copy this `gateway/` folder to a second USB stick, or plan to `scp` it
-  (or clone the repo) after first boot.
+- Plan to clone the repo on the mini PC after first boot (it needs internet
+  then): `git clone https://github.com/mobyvb/lora-experiments`. `setup.sh`
+  installs from the checkout, so run it from `gateway/` inside the clone.
 
 Radios are flashed one at a time (limited USB ports); only the gateway T3
 needs to be plugged into the mini PC/laptop after flashing.
@@ -60,13 +61,16 @@ From this folder on the mini PC:
 sudo ./scripts/setup.sh
 ```
 It installs packages, removes brltty, disables ModemManager, creates the
-`mesh` user (in `dialout`), installs the pinned Temporal CLI, drops the
-service files and **stub** bridge/worker scripts, and enables all three
-services. Check:
+`mesh` user (in `dialout`), installs the pinned Temporal CLI, creates
+`/opt/mesh/venv` from wheels built into `/opt/mesh/wheelhouse` (`meshflows`
+and `coordinator-board` from this checkout), installs the coordinator board
+launcher and **stub** bridge/worker scripts, drops the service files, and
+enables all four services. Re-run it after `git pull` to update the venv. Check:
 ```bash
 ./scripts/verify.sh
 ```
-(`/dev/t3-gw1 missing` is expected until step 4.)
+(`/dev/t3-gw1 missing` and a restarting `mesh-radio-bridge` are expected
+until step 4; with no radio, treat the other checks as the pass criteria.)
 
 ## 4. T3 stable device name
 1. Plug the T3 into the **port you will always use** (rear port if the box
@@ -105,13 +109,15 @@ From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
 ## 6. Replace the stubs
 Once they exist, put the real programs at `/opt/mesh/bin/radio-bridge` (bridge + `send_text`
 worker on `radio-gw1`) and `/opt/mesh/bin/workflow-worker` (task queue
-`mesh-workflows`), executable by `mesh`. Config comes from
-`/etc/mesh/mesh.env`. Python: create `/opt/mesh/venv`, and keep a
-wheelhouse in `/opt/mesh/wheelhouse` (`pip download -d ...`) so the box can
-be rebuilt offline. After changing code: `sudo systemctl restart <unit>`.
+`mesh-workflows`), executable by `mesh`; use `/opt/mesh/venv/bin/python`.
+Config comes from `/etc/mesh/mesh.env`. The entry-point commands come from
+the workflows thread. After changing code: re-run `setup.sh` if Python
+packages changed, then `sudo systemctl restart <unit>`.
 Logs: `journalctl -u temporal-dev -f`.
 
 ## 7. Acceptance tests (the "done" criteria)
+Needs no radios: A, B and C. Only D needs the T3.
+
 A. **Clean reboot.** Start a workflow with no worker running for its queue,
    reboot, confirm it is still Running:
    ```bash
@@ -135,9 +141,9 @@ D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
 | Machine | Role |
 |---|---|
 | Beelink (Ubuntu) + T3 #1 | Primary gateway: dev server, workflow worker, bridge on `radio-gw1`. |
-| Personal Ubuntu laptop + a second T3 (optional) | Second gateway (needs a radio that is not T3 #3, which is likely the Help Box): same bridge unit with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink. Tests radio failover (workflow retries via the other queue). The server is not redundant: SQLite dev server is single-host. |
+| Personal Ubuntu laptop | Second gateway: **not implemented, and no radio for it.** Would run the bridge with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink, but no workflow code retries through `radio-gw2`, and the three T3s are the gateway, the Help Box and the relay. Needs a fourth radio plus workflow support. The server is not redundant either: the SQLite dev server is single-host. |
 | Work Mac | Development only (simulated radio, own throwaway dev server). Sleeps and roams, so not a gateway. |
-| T3 #3 (and any other relay T3) | Fixed relay. Flash it once on a computer, then it only needs 5 V over USB-C: power bank (check it does not auto-shut off at low draw) or charger. No phone/Android interfacing; handhelds talk to the mesh via the Cardputers directly. |
+| Relay T3 (role of T3 #3 open until decided) | Fixed relay. Flash it once on a computer, then it only needs 5 V over USB-C: power bank (check it does not auto-shut off at low draw) or charger. No phone/Android interfacing; handhelds talk to the mesh via the Cardputers directly. |
 
 ## No internet
 All services talk only to localhost or the LAN. Install and `pip`/CLI
@@ -154,7 +160,7 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 | T3 USB id | `10c4:ea60` (CP210x) is assumed. Serial uniqueness across boards unknown, so the udev rule pins the physical port. |
 | BIOS setting | Name and location of "restore on AC power loss" on the Beelink not confirmed. |
 | `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
-| Second gateway | `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
+| Second-gateway failover | Not implemented. `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
 
 macOS only: if the `temporal` CLI returns an oauth error against a local server
 (a config profile causes it), prefix the command with

@@ -1,10 +1,12 @@
 #!/bin/bash
 # Run once on the mini PC while online: sudo ./setup.sh   (from gateway/)
+# Run from a checkout of the repo (it installs workflows/ and coordinator-board/).
 # Idempotent. Does not create the udev rule (needs the T3 plugged in:
 # see make-udev-rule.sh).
 set -euo pipefail
 TEMPORAL_VERSION=${TEMPORAL_VERSION:-1.10.2}
 here=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(cd "$here/.." && pwd)
 
 apt-get update
 apt-get install -y python3-venv python3-pip avahi-daemon ufw curl ca-certificates
@@ -23,8 +25,23 @@ if ! /usr/local/bin/temporal --version 2>/dev/null | grep -q "$TEMPORAL_VERSION"
   rm -rf "$tmp"
 fi
 
+# Python env: build wheels (with dependencies) into the wheelhouse, then
+# install from it, so the box can be rebuilt offline. Re-run to pick up code.
+[ -x /opt/mesh/venv/bin/python ] || sudo -u mesh python3 -m venv /opt/mesh/venv
+# Build from a private copy so setuptools can write build/ without touching the checkout.
+src=$(mktemp -d); cp -r "$repo/workflows" "$repo/coordinator-board" "$src/"; chown -R mesh:mesh "$src"
+sudo -u mesh /opt/mesh/venv/bin/pip wheel -q -w /opt/mesh/wheelhouse "$src/workflows" "$src/coordinator-board"
+rm -rf "$src"
+sudo -u mesh /opt/mesh/venv/bin/pip install -q --no-index --find-links /opt/mesh/wheelhouse --upgrade meshflows coordinator-board
+
+# Coordinator board: real launcher; roster/state live under /opt/mesh.
+rm -rf /opt/mesh/coordinator-board
+cp -r "$repo/coordinator-board" /opt/mesh/coordinator-board
+chown -R mesh:mesh /opt/mesh/coordinator-board
+install -m 0755 -o mesh -g mesh "$repo/coordinator-board/bin/coordinator-board" /opt/mesh/bin/coordinator-board
+
 [ -f /etc/mesh/mesh.env ] || install -m 0644 "$here/config/mesh.env" /etc/mesh/mesh.env
-for s in radio-bridge workflow-worker coordinator-board; do
+for s in radio-bridge workflow-worker; do
   [ -e /opt/mesh/bin/$s ] || install -m 0755 -o mesh -g mesh "$here/config/stub-service.sh" /opt/mesh/bin/$s
 done
 install -m 0644 "$here"/config/*.service /etc/systemd/system/
