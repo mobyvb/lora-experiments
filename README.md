@@ -1,0 +1,85 @@
+# lora-experiments
+
+Off-grid community emergency communications. Meshtastic LoRa radios carry short
+text; Temporal workflows on a gateway machine run the multi-step processes on top
+(welfare roll-call, help-request dispatch).
+
+**Nothing here has been flashed or run on radio or microcontroller hardware yet.**
+
+## Why Temporal
+
+Meshtastic already does mesh routing, encryption and a few seconds of retries. It
+leaves to you any process with timeouts, escalation, reassignment or state that
+has to outlast a gateway restart: re-pinging a silent household and then paging a
+volunteer, or re-offering an unaccepted help request. People usually write that as
+ad-hoc stateful bot code. Here it is Temporal workflows with timers, retries and
+escalation.
+
+It is overkill for forwarding telemetry, simple reactive rules or single-message
+reliability. On a single gateway box it survives crashes and reboots, not a dead
+disk.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph field[Field radios]
+    cp[Cardputer handhelds]
+    relay[Relay T3]
+    subgraph hb[Help Box]
+      btn[RedBoard + MIDI Shield] <-->|serial| hbt3[T3]
+    end
+  end
+  gwt3[Gateway T3]
+  subgraph gw[Gateway machine]
+    bridge["Radio bridge (planned)"]
+    server[(Temporal dev server + SQLite)]
+    worker[Workflow worker]
+    board[Coordinator web page]
+  end
+  cp <-->|LoRa| relay <-->|LoRa| gwt3
+  hbt3 <-->|LoRa| gwt3
+  gwt3 <-->|USB serial| bridge
+  bridge <-->|signals / send_text| server
+  worker <--> server
+  board <--> server
+```
+
+The radios and handhelds never run Temporal code. Only the bridge owns the serial
+port.
+
+## Components
+
+| Folder | What it is | Status |
+|---|---|---|
+| [radios/](radios/README.md) | Radio setup runbook, packet logger, range-test map | Untested on hardware (map script tried on a sample CSV) |
+| [gateway/](gateway/README.md) | Mini PC OS, systemd services, udev rule, setup scripts | Untested on hardware |
+| [workflows/](workflows/README.md) | Roll-call and dispatch workflows with a simulated radio | Built in simulation |
+| radio bridge | Replaces the simulated radio; owns the gateway T3 | Planned |
+| [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Built in simulation; untested on hardware |
+| [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Built in simulation; not deployed |
+
+Design notes: [accessibility/](accessibility/README.md). Reference:
+[hardware](docs/hardware.md), [protocol](docs/protocol.md),
+[decisions and open questions](docs/decisions.md).
+
+## Build it yourself
+
+These docs target the author's hardware ([inventory](docs/hardware.md)). Other
+hardware is left as an exercise for the reader.
+
+1. **Radios.** Check each T3's 868/915 variant, attach antennas, flash, put every
+   node on one private channel, test messaging and range:
+   [radios/](radios/README.md).
+2. **Gateway machine.** Install Ubuntu 24.04 and the services:
+   [gateway/](gateway/README.md).
+3. **Workflows in simulation.** Run the dev server, worker, demos and tests; no
+   radio needed: [workflows/](workflows/README.md).
+4. **Connect the radio bridge.** Not written yet. Build it to the contract in
+   [workflows/](workflows/README.md#radio-bridge-contract-planned).
+5. **Help Box.** Wire, configure the T3, flash the sketch:
+   [help-box/](help-box/README.md).
+6. **Coordinator page.** Run it on a laptop, then on the gateway:
+   [coordinator-board/](coordinator-board/README.md).
+
+Never commit channel keys, channel URLs or a real household roster.

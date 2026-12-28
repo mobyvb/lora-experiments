@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+*.db
+*.db-*
+board-state.json
+board-state.json.tmp
+.DS_Store
+
+# Real household rosters stay out of git
+roster.csv
+
+# Logger and map output (contains positions)
+radios/*.csv
+radios/*.html
+packets.csv
+smoke.csv
+range*.csv

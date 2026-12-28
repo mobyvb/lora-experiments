@@ -1,0 +1,6 @@
+# Generated per machine by scripts/make-udev-rule.sh; this is the shape.
+# T3 v1.6.1 is a Silabs CP210x (10c4:ea60). Identical boards can share a
+# serial number, so the rule pins the physical USB port (ID_PATH).
+SUBSYSTEM=="tty", ENV{ID_VENDOR_ID}=="10c4", ENV{ID_MODEL_ID}=="ea60", \
+  ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:2:1.0", \
+  SYMLINK+="t3-gw1", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"

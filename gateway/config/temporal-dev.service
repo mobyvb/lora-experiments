@@ -1,0 +1,20 @@
+[Unit]
+Description=Temporal dev server (SQLite, LAN-visible)
+After=network.target
+
+[Service]
+User=mesh
+Group=mesh
+StateDirectory=temporal
+WorkingDirectory=/var/lib/temporal
+ExecStart=/usr/local/bin/temporal server start-dev \
+  --ip 0.0.0.0 --port 7233 --ui-port 8233 \
+  --db-filename /var/lib/temporal/dev.db \
+  --sqlite-pragma synchronous=FULL \
+  --ui-disable-news-fetch --log-level warn
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

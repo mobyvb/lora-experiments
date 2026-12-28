@@ -1,0 +1,168 @@
+# Radios
+
+Flash the T3s and Cardputers, put them on one private channel, and test messaging
+and range. **Untested: nothing has been flashed or run on a real radio.**
+`plot_map.py` has only been tried on a sample CSV. Inventory:
+[docs/hardware.md](../docs/hardware.md).
+
+## Setup (laptop)
+
+From this folder:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt   # installs the `meshtastic` CLI too
+```
+
+## 0. Check each T3 before powering it
+
+- Read the sticker/silkscreen on each board and module: 868 or 915 (and the
+  antenna label). Only 915 is legal for region US. Do not use an 868 board as US:
+  park it, or bench it with region `EU_868` (it can't talk to the 915 nodes).
+- **Always screw the antenna on before connecting USB or battery.**
+
+## 1. Flash
+
+Web flasher in Chrome/Edge: https://flasher.meshtastic.org. Use the same official,
+stable (not alpha/beta) firmware version on all nodes.
+
+| Device | Target and notes |
+|---|---|
+| LILYGO T3 v1.6.1 | "LILYGO T-LoRa V2.1-1.6". Choose "update" if already Meshtastic, "full erase and install" if it misbehaves. |
+| Cardputer Mesh Kit | The Cardputer / Cardputer ADV target matching the hardware. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in if it doesn't enumerate. |
+| Cardputer with Meshtastic preinstalled | Run `meshtastic --info` first; reflash only if its version differs a lot from the others. |
+
+Verify with `meshtastic --info` (firmware version, hardware model, region).
+
+## 2. Common config
+
+Run per device over USB (add `--port` if several are plugged in). Verify setting
+names on your firmware. A region change reboots the node; wait about 30 s between
+commands.
+
+```bash
+meshtastic --set lora.region US
+meshtastic --set lora.modem_preset LONG_FAST   # default; keep it
+meshtastic --set device.role CLIENT
+meshtastic --set-owner "t3-gw"                 # and --set-owner-short
+```
+
+Names: `t3-gw`, `t3-relay`, `t3-spare`, `cp-1`, `cp-2`, `cp-3`.
+
+**Proposed, not confirmed:** fix the gateway T3's short name to `GW1` so Help
+Boxes can recognise it. Short names are 4 characters max; other nodes need
+distinct ones.
+
+```bash
+meshtastic --port <gateway T3> --set-owner-short GW1
+```
+
+## 3. Private channel
+
+Never write the PSK or channel URL into this repo or your notes.
+
+1. On one node (the gateway T3), replace the primary channel:
+   ```bash
+   meshtastic --ch-index 0 --ch-set name mesh-lab --ch-set psk random
+   meshtastic --info          # copy the "Primary channel URL"
+   ```
+2. On every other node: `meshtastic --seturl "<url>"`. The URL also carries the
+   LoRa region and preset; re-check with `--info`.
+
+- The Cardputer can't join channels on-device (docs: phone/web only), but the CLI
+  over USB-C works.
+- All nodes must show identical channel name and key; a mismatch means silent
+  no-traffic.
+- It must stay the primary channel: nothing leaks to the public LongFast mesh, the
+  Cardputer keyboard sends to it by default, and the
+  [Help Box](../help-box/README.md) always sends on channel 0.
+
+## 4. Basic messaging
+
+- Cardputer to Cardputer: type on the main page, Enter sends. Check the delivery
+  indicator on the sender and arrival on the other. Keep them a few metres apart.
+- Cardputer to T3: with the T3 on the laptop,
+  `meshtastic --port <T3> --sendtext "ping" --ack`, reply from the Cardputer,
+  watch `meshtastic --port <T3> --listen`.
+- Record quirks (menus only scroll forward, stray keypresses, screen stays on
+  while serial is attached).
+
+## 5. Logger smoke test
+
+```bash
+python packet_logger.py --out smoke.csv     # gateway T3 on USB
+```
+
+Send a few messages from a Cardputer and confirm rows with SNR and RSSI. On macOS
+the port is `/dev/cu.usbserial-*` or `/dev/cu.usbmodem*`; compare `ls /dev/cu.*`
+before and after plugging in.
+
+CSV columns: `time_utc, packet_id, from, to, portnum, channel, rssi, snr,
+hop_start, hop_limit, hops_taken, relay_node, via_mqtt, lat, lon, text`.
+`lat`/`lon` are the sender's last seen position.
+
+## 6. Solo range test
+
+One person, fixed nodes left in place, walking with a GPS Cardputer.
+
+| Node | Setup |
+|---|---|
+| Gateway T3 | On laptop USB, fixed spot: `meshtastic --setlat <lat> --setlon <lon> --setalt <m>` |
+| Relay T3 | On a power bank at the candidate spot, as high as practical, antenna vertical, outdoors or in a window. Set its position the same way. Role `CLIENT` already rebroadcasts. |
+| Walker Cardputer | GPS on, antenna clear of the body (commands below) |
+
+```bash
+meshtastic --set position.gps_mode ENABLED
+meshtastic --set position.position_broadcast_secs 30
+```
+
+Verify the key names with `meshtastic --get position` on your firmware;
+smart-position options may suppress broadcasts while stationary. Wait for a GPS
+fix (position visible in `--info` on another node, or on the Cardputer GPS page)
+before leaving.
+
+Optional numbered packets with the Range Test module (private channel only, and
+turn it off afterwards on both):
+
+| Node | Command |
+|---|---|
+| Walker | `meshtastic --set range_test.enabled true --set range_test.sender 30` |
+| Gateway | `meshtastic --set range_test.enabled true` |
+| Both, afterwards | `range_test.sender 0`, `range_test.enabled false` |
+
+Runs, one variable at a time, same route, walker height and orientation:
+
+| Run | Setup | Log |
+|---|---|---|
+| A | Gateway only. Walk out until packets stop, then about 200 m past last contact. | `rangeA.csv` |
+| B | Relay at spot 1 | `rangeB1.csv` |
+| C | Relay at spot 2 | `rangeC1.csv` |
+
+Log per run: date/time, weather, gateway and relay positions and heights, antenna
+type, preset, route. Then:
+
+```bash
+python plot_map.py rangeA.csv --out rangeA.html
+```
+
+Map tiles need internet. Compare the maximum distance of direct points
+(`hops_taken` 0) with relayed ones (`hops_taken` > 0 or `relay_node` not the
+gateway), and SNR against distance.
+
+Caveats:
+
+- The logger only records packets the gateway hears.
+- A row's position is the walker's last broadcast: keep the 30 s interval and walk
+  under about 1.5 m/s, or a point can be off by up to 45 m.
+- A packet heard both directly and via relay shows as whichever copy arrived first.
+- `hops_taken` needs the sender's `hop_start` (firmware 2.3 or later).
+
+## Results
+
+| Result | Value |
+|---|---|
+| T3 frequency variants | not yet checked |
+| Cardputer to Cardputer messaging | not yet tested |
+| Cardputer to T3 messaging | not yet tested |
+| Max range, gateway only | not yet measured |
+| Max range, with relay | not yet measured |

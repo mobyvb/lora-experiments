@@ -1,0 +1,163 @@
+# Gateway runbook: Beelink Mini S, Ubuntu 24.04 LTS
+
+Status: **untested on hardware.** Ubuntu is installed on the author's mini PC;
+the scripts and services here have not been run on it. Only verified so far: the
+CLI flags used below, and that a `kill -9` + restart of
+`temporal server start-dev` with `--db-filename` and
+`--sqlite-pragma synchronous=FULL` keeps a started workflow (tested on macOS,
+CLI 1.10.2, server 1.32.3). Mark each step when you run it and note surprises here.
+
+Files used: `config/`, `scripts/` in this folder. OS choice:
+[os-decision.md](os-decision.md).
+
+Not written yet: the radio bridge and a gateway entry point for the workflow
+worker. `setup.sh` installs stubs for both, and for the coordinator board until
+you replace it (step 6).
+
+## 0. Prepare (this Mac)
+- Download Ubuntu Server 24.04 LTS ISO onto the Ventoy stick (or use the
+  Ubuntu 24 ISO already there).
+- Copy this `gateway/` folder to a second USB stick, or plan to `scp` it
+  (or clone the repo) after first boot.
+
+Radios are flashed one at a time (limited USB ports); only the gateway T3
+needs to be plugged into the mini PC/laptop after flashing.
+
+## 1. BIOS (mini PC, press Del/F7 at boot)
+- Find the **AC power loss / Restore on AC power** setting (usually under
+  Chipset or Power) and set it to **Power On / Last State**. Without this a
+  power pull leaves the box off.
+- Boot order: internal SSD first after install.
+
+## 2. Install
+- Boot the Ventoy stick, pick Ubuntu. Wipe the internal disk, default
+  ext4 layout, no LVM encryption (unattended boot must not need a passphrase).
+- Create your admin user; hostname `gateway1`; enable **OpenSSH server**.
+- Connect Ethernet (online for the install). After first boot:
+  ```bash
+  sudo apt update && sudo apt full-upgrade -y && sudo reboot
+  ```
+- Automated updates (while online): Ubuntu enables `unattended-upgrades`
+  for security updates by default. Confirm with
+  `systemctl status unattended-upgrades` and keep
+  `Unattended-Upgrade::Automatic-Reboot "false"` (default) so a reboot never
+  interrupts a test; reboot manually after updates. Offline, it simply does
+  nothing.
+- Give it a stable address: DHCP reservation on the router, or a static
+  netplan config. Note the IP: `ip -br a`.
+- Avoid boot stalls after an unclean shutdown:
+  ```bash
+  echo 'GRUB_RECORDFAIL_TIMEOUT=5' | sudo tee -a /etc/default/grub && sudo update-grub
+  ```
+- If you installed the desktop ISO, also stop it sleeping:
+  ```bash
+  sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+  ```
+
+## 3. Packages, user, Temporal CLI, services
+From this folder on the mini PC:
+```bash
+sudo ./scripts/setup.sh
+```
+It installs packages, removes brltty, disables ModemManager, creates the
+`mesh` user (in `dialout`), installs the pinned Temporal CLI, drops the
+service files and **stub** bridge/worker scripts, and enables all three
+services. Check:
+```bash
+./scripts/verify.sh
+```
+(`/dev/t3-gw1 missing` is expected until step 4.)
+
+## 4. T3 stable device name
+1. Plug the T3 into the **port you will always use** (rear port if the box
+   sits in a shelf). Find the device:
+   ```bash
+   dmesg | tail -5          # expect cp210x ... ttyUSB0
+   ls -l /dev/ttyUSB*
+   ```
+2. Create the rule pinned to that physical port:
+   ```bash
+   sudo ./scripts/make-udev-rule.sh /dev/ttyUSB0 t3-gw1
+   ```
+   It prints vendor:product (expected `10c4:ea60`) and serial. Report these
+   back: if serial is unique per board it can be used instead of the port.
+3. Confirm: `ls -l /dev/t3-gw1` points at ttyUSB0 and group is dialout.
+4. Unplug and replug, then reboot, and confirm the link returns. Moving the
+   T3 to another port intentionally breaks the name (re-run the script).
+5. Restart the bridge slot: `sudo systemctl restart mesh-radio-bridge`
+   (stub should now stay up).
+
+## 5. Web UI from a laptop on the LAN
+The dev server binds 0.0.0.0 with no auth, so restrict it to the LAN:
+```bash
+sudo ufw allow from <LAN CIDR, e.g. 192.168.1.0/24> to any port 22,7233,8080,8233 proto tcp
+sudo ufw enable
+```
+Coordinator board (built in [`coordinator-board/`](../coordinator-board/README.md)):
+service `mesh-coordinator-board`, port 8080 (`COORDINATOR_PORT` in mesh.env), at
+`http://<mini-pc-ip>:8080`. It listens on 0.0.0.0 and is started by
+`/opt/mesh/bin/coordinator-board` (a stub until you install it, see the board's
+README).
+From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
+(mDNS via avahi; works with no internet). A CLI/worker on another machine:
+`TEMPORAL_ADDRESS=<mini-pc-ip>:7233`.
+
+## 6. Replace the stubs
+Once they exist, put the real programs at `/opt/mesh/bin/radio-bridge` (bridge + `send_text`
+worker on `radio-gw1`) and `/opt/mesh/bin/workflow-worker` (task queue
+`mesh-workflows`), executable by `mesh`. Config comes from
+`/etc/mesh/mesh.env`. Python: create `/opt/mesh/venv`, and keep a
+wheelhouse in `/opt/mesh/wheelhouse` (`pip download -d ...`) so the box can
+be rebuilt offline. After changing code: `sudo systemctl restart <unit>`.
+Logs: `journalctl -u temporal-dev -f`.
+
+## 7. Acceptance tests (the "done" criteria)
+A. **Clean reboot.** Start a workflow with no worker running for its queue,
+   reboot, confirm it is still Running:
+   ```bash
+   temporal workflow start --type Demo --task-queue nobody --workflow-id persist-1
+   sudo reboot
+   # after boot:
+   ./scripts/verify.sh && temporal workflow describe -w persist-1
+   ```
+B. **Power pull.** Start `persist-2` the same way, wait a few seconds, pull
+   the power cord (no shutdown), restore power. Expect: box boots on its own,
+   services active, `temporal workflow describe -w persist-2` shows Running
+   and the Web UI lists it. Repeat a few times, including one pull while a
+   workflow is actively being started in a loop.
+C. **No internet.** Disconnect the router's WAN (or `sudo ip route del
+   default`), run `sudo systemctl restart temporal-dev`, confirm UI, a
+   workflow start, and reboot all still work.
+D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
+   pre-check and retry; replug, it recovers without manual action.
+
+## Roles in tests
+| Machine | Role |
+|---|---|
+| Beelink (Ubuntu) + T3 #1 | Primary gateway: dev server, workflow worker, bridge on `radio-gw1`. |
+| Personal Ubuntu laptop + a second T3 (optional) | Second gateway (needs a radio that is not T3 #3, which is likely the Help Box): same bridge unit with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink. Tests radio failover (workflow retries via the other queue). The server is not redundant: SQLite dev server is single-host. |
+| Work Mac | Development only (simulated radio, own throwaway dev server). Sleeps and roams, so not a gateway. |
+| T3 #3 (and any other relay T3) | Fixed relay. Flash it once on a computer, then it only needs 5 V over USB-C: power bank (check it does not auto-shut off at low draw) or charger. No phone/Android interfacing; handhelds talk to the mesh via the Cardputers directly. |
+
+## No internet
+All services talk only to localhost or the LAN. Install and `pip`/CLI
+downloads happen once online. Run with a plain router or switch with no WAN.
+Truly no network gear: connect the laptop directly with an Ethernet cable
+(link-local addressing + avahi) or enable a Wi-Fi hotspot on the Beelink.
+Clock: the PC keeps time from its RTC battery; Temporal timers use that clock.
+Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
+
+## Open and unverified
+
+| Item | Note |
+|---|---|
+| T3 USB id | `10c4:ea60` (CP210x) is assumed. Serial uniqueness across boards unknown, so the udev rule pins the physical port. |
+| BIOS setting | Name and location of "restore on AC power loss" on the Beelink not confirmed. |
+| `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
+| Second gateway | `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
+
+macOS only: if the `temporal` CLI returns an oauth error against a local server
+(a config profile causes it), prefix the command with
+`TEMPORAL_CONFIG_FILE=/dev/null`.
+
+Constraints on the author's setup: few USB ports, so flash radios one at a time.

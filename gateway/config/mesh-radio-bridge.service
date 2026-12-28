@@ -1,0 +1,18 @@
+[Unit]
+Description=Mesh radio bridge + send_text worker (owns the T3 serial port)
+After=temporal-dev.service
+Wants=temporal-dev.service
+StartLimitIntervalSec=0
+
+[Service]
+User=mesh
+Group=mesh
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/mesh/mesh.env
+ExecStartPre=/usr/bin/test -e ${RADIO_PORT}
+ExecStart=/opt/mesh/bin/radio-bridge
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

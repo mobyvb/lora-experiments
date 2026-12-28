@@ -1,0 +1,5 @@
+#!/bin/sh
+cd "${BOARD_HOME:-/opt/mesh/coordinator-board}" || exit 1
+export BOARD_BACKEND="${BOARD_BACKEND:-temporal}"
+export BOARD_STATE="${BOARD_STATE:-/opt/mesh/coordinator-board-state.json}"
+exec "${BOARD_PYTHON:-/opt/mesh/venv/bin/python}" -m board

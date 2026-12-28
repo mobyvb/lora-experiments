@@ -1,0 +1,16 @@
+[Unit]
+Description=Mesh workflow worker (task queue mesh-workflows)
+After=temporal-dev.service
+Wants=temporal-dev.service
+StartLimitIntervalSec=0
+
+[Service]
+User=mesh
+Group=mesh
+EnvironmentFile=/etc/mesh/mesh.env
+ExecStart=/opt/mesh/bin/workflow-worker
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

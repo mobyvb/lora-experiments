@@ -1,0 +1,191 @@
+import asyncio
+import json
+import logging
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from temporalio.client import (
+    Client,
+    WorkflowExecution,
+    WorkflowExecutionDescription,
+    WorkflowExecutionStatus,
+)
+from temporalio.exceptions import WorkflowAlreadyStartedError
+from temporalio.service import RPCError, RPCStatusCode
+
+from board import model as m
+from board.backend import ActionError
+
+ROLLCALL_WORKFLOW = "RollCallWorkflow"
+ROLLCALL_ID = "rollcall-active"
+TASK_QUEUE = "mesh-workflows"
+TALLY_QUERY = "tally"
+DISPATCH_WORKFLOW = "DispatchRequestWorkflow"
+DISPATCH_STATUS_QUERY = "status"
+REQUEST_WINDOW = timedelta(hours=24)
+REQUEST_LIMIT = 50
+DRILL_INPUT_FIELD = None  # RollCallInput field that makes a run a drill
+VISITED_SIGNAL = None  # signal recording a coordinator visit
+HOUSEHOLDS_QUERY = None  # per-household query with last-press time and help status
+
+CONNECT_TIMEOUT = 5
+RPC_TIMEOUT = timedelta(seconds=3)
+
+# tally value -> (tile state, help line)
+TALLY = {
+    "PENDING": (m.WAITING, None),
+    "OK": (m.OK, None),
+    "HELP": (m.HELP, "Volunteer told"),
+    "HURT": (m.HURT, "Volunteer told"),
+    "ESCALATED": (m.NO_ANSWER, "Volunteer asked to check"),
+}
+
+log = logging.getLogger(__name__)
+
+
+class TemporalBackend:
+    """Reads and starts roll-calls on the gateway's Temporal server."""
+
+    def __init__(
+        self, address: str, namespace: str, state_path: str, task_queue: str | None = None
+    ) -> None:
+        self._task_queue = task_queue or TASK_QUEUE
+        self._address = address
+        self._namespace = namespace
+        self._state_path = Path(state_path)
+        self._client: Client | None = None
+
+    async def _connect(self) -> Client:
+        if self._client is None:
+            self._client = await asyncio.wait_for(
+                Client.connect(self._address, namespace=self._namespace), CONNECT_TIMEOUT
+            )
+        return self._client
+
+    async def _describe(self) -> WorkflowExecutionDescription | None:
+        handle = (await self._connect()).get_workflow_handle(ROLLCALL_ID)
+        try:
+            return await handle.describe(rpc_timeout=RPC_TIMEOUT)
+        except RPCError as e:
+            if e.status == RPCStatusCode.NOT_FOUND:
+                return None
+            raise
+
+    async def snapshot(self, roster: list[m.Household]) -> m.Snapshot:
+        """Return the roll-call tally and help requests; box health is not available."""
+        snap = m.Snapshot(
+            statuses={h.node: m.HouseholdStatus(h.node) for h in roster},
+            notices=["Press times and box health aren't available from the gateway yet."],
+        )
+        await self._add_roll_call(snap, roster)
+        await self._add_requests(snap)
+        return snap
+
+    async def _add_roll_call(self, snap: m.Snapshot, roster: list[m.Household]) -> None:
+        desc = await self._describe()
+        if desc is None:
+            return
+        snap.roll_call = m.RollCall(
+            active=desc.status == WorkflowExecutionStatus.RUNNING,
+            roll_call_id=desc.run_id,
+            started_at=desc.start_time,
+        )
+        # Pinned to the described run so a new roll-call can't mix in.
+        handle = self._client.get_workflow_handle(ROLLCALL_ID, run_id=desc.run_id)
+        try:
+            tally = await handle.query(TALLY_QUERY, rpc_timeout=RPC_TIMEOUT)
+        except Exception:
+            log.warning("tally query failed", exc_info=True)
+            snap.notices.append("The gateway didn't answer. Is the workflow worker running?")
+            return
+        visited = self._load_visited().get(desc.run_id, [])
+        for h in roster:
+            status = snap.statuses[h.node]
+            status.state, status.help = TALLY.get(tally.get(h.household_id), (m.NONE, None))
+            status.visited = h.node in visited
+
+    async def _add_requests(self, snap: m.Snapshot) -> None:
+        since = datetime.now(timezone.utc) - REQUEST_WINDOW
+        query = (
+            f"WorkflowType = '{DISPATCH_WORKFLOW}' "
+            f"AND StartTime > '{since:%Y-%m-%dT%H:%M:%SZ}'"
+        )
+        try:
+            found = self._client.list_workflows(query, limit=REQUEST_LIMIT, rpc_timeout=RPC_TIMEOUT)
+            runs = [run async for run in found]
+        except Exception:
+            log.warning("listing help requests failed", exc_info=True)
+            snap.requests_known = False
+            snap.notices.append("Couldn't list help requests from the gateway.")
+            return
+        # Concurrent, so a missing worker costs one timeout rather than one per request.
+        snap.requests = list(await asyncio.gather(*(self._request(run) for run in runs)))
+
+    async def _request(self, run: WorkflowExecution) -> m.HelpRequest:
+        request = m.HelpRequest(run.id.removeprefix("req-"), m.UNKNOWN, None, run.start_time)
+        handle = self._client.get_workflow_handle(run.id, run_id=run.run_id)
+        try:
+            result = await handle.query(DISPATCH_STATUS_QUERY, rpc_timeout=RPC_TIMEOUT)
+        except Exception:
+            log.warning("status query for %s failed", run.id, exc_info=True)
+            return request
+        request.volunteer = result.get("volunteer") or None
+        # A terminated or failed run still answers with its last status.
+        if run.status in (WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.COMPLETED):
+            request.status = result.get("status", m.UNKNOWN)
+        return request
+
+    async def start_roll_call(self, drill: bool) -> str:
+        """Start a real roll-call; drills are refused until the workflow has them."""
+        arg = {"roll_call_id": f"rc-{int(time.time())}"}
+        if drill:
+            # A drill without the flag would be a real roll-call and page volunteers.
+            if DRILL_INPUT_FIELD is None:
+                raise ActionError(
+                    "Drills aren't set up on the gateway yet. Ask the technical person."
+                )
+            arg[DRILL_INPUT_FIELD] = True
+        client = await self._connect()
+        try:
+            await client.start_workflow(
+                ROLLCALL_WORKFLOW,
+                arg,
+                id=ROLLCALL_ID,
+                task_queue=self._task_queue,
+                rpc_timeout=RPC_TIMEOUT,
+            )
+        except WorkflowAlreadyStartedError:
+            raise ActionError("A roll-call is already running.") from None
+        return "Drill started." if drill else "Roll-call started."
+
+    async def mark_visited(self, node: str) -> str:
+        """Record a visit against the current roll-call."""
+        desc = await self._describe()
+        if desc is None:
+            raise ActionError("There is no roll-call yet.")
+        if VISITED_SIGNAL:
+            handle = self._client.get_workflow_handle(ROLLCALL_ID, run_id=desc.run_id)
+            await handle.signal(VISITED_SIGNAL, node, rpc_timeout=RPC_TIMEOUT)
+        else:
+            visited = self._load_visited()
+            nodes = visited.setdefault(desc.run_id, [])
+            if node not in nodes:
+                nodes.append(node)
+                self._save_visited(visited)
+        return "Marked as visited."
+
+    def _load_visited(self) -> dict[str, list[str]]:
+        try:
+            return json.loads(self._state_path.read_text())
+        except FileNotFoundError:
+            return {}
+        except ValueError:
+            log.warning("ignoring unreadable %s", self._state_path)
+            return {}
+
+    def _save_visited(self, visited: dict[str, list[str]]) -> None:
+        tmp = self._state_path.with_name(self._state_path.name + ".tmp")
+        tmp.write_text(json.dumps(visited))
+        os.replace(tmp, self._state_path)

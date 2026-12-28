@@ -1,0 +1,16 @@
+[Unit]
+Description=Coordinator board web page (LAN)
+After=temporal-dev.service
+Wants=temporal-dev.service
+StartLimitIntervalSec=0
+
+[Service]
+User=mesh
+Group=mesh
+EnvironmentFile=/etc/mesh/mesh.env
+ExecStart=/opt/mesh/bin/coordinator-board
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

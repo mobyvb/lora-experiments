@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neighbourhood check</title>
+<style>
+  :root { --bg: #fff; --fg: #000; --muted: #444; --focus: #0047d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --fg: #fff; --muted: #ccc; --focus: #7fb0ff; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto; padding: 16px; max-width: 1200px; background: var(--bg); color: var(--fg);
+    font: 20px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  h1 { margin: 0; font-size: 1.8rem; }
+  h2 { margin: 0 0 8px; font-size: 1.3rem; }
+  p { margin: 4px 0; }
+  .badge {
+    display: inline-block; padding: 2px 10px; border: 3px solid currentColor;
+    border-radius: 6px; font-weight: 800;
+  }
+  .drill { background: #ffb000; color: #000; border-color: #000; }
+  #updated { color: var(--muted); }
+  .box { margin: 16px 0; padding: 16px; border: 4px solid; border-radius: 10px; font-weight: 700; }
+  #offline { background: #b3001b; color: #fff; border-color: #fff; outline: 4px solid #b3001b; font-size: 1.4rem; }
+  #message.good { background: #0b6e2f; color: #fff; border-color: #0b6e2f; }
+  #message.bad { background: #fff; color: #000; border-color: #7a0012; border-width: 8px; }
+  #summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  #summary span { padding: 6px 12px; border-radius: 8px; font-weight: 800; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+  button {
+    font: inherit; font-weight: 800; min-height: 64px; padding: 12px 20px; cursor: pointer;
+    background: var(--fg); color: var(--bg); border: 3px solid var(--fg); border-radius: 10px;
+  }
+  button:disabled { opacity: .6; cursor: wait; }
+  button:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+  .actions button { flex: 1 1 260px; }
+  #health { margin: 16px 0; padding: 12px 16px; border: 3px solid var(--fg); border-radius: 10px; }
+  #health ul { margin: 0; padding-left: 24px; }
+  #requests { margin: 16px 0; }
+  .request {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 8px;
+    padding: 12px 16px; border: 3px solid; border-radius: 10px;
+  }
+  .req-UNASSIGNED { background: #b3001b; color: #fff; border-color: #4d000c; }
+  .req-PENDING { background: #ffb000; color: #000; border-color: #000; }
+  .req-ASSIGNED { background: #0b4f9c; color: #fff; border-color: #04264d; }
+  .req-STALE { background: #595959; color: #fff; border-color: #000; }
+  .req-COMPLETED { background: #fff; color: #000; border-color: #777; }
+  .req-UNKNOWN { background: #fff; color: #000; border-color: #000; border-style: dashed; }
+  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .tile {
+    display: flex; flex-direction: column; gap: 4px; padding: 16px; overflow-wrap: anywhere;
+    border: 3px solid; border-left-width: 16px; border-radius: 10px;
+  }
+  .tile h3 { margin: 0; font-size: 1.5rem; }
+  .word { font-size: 2rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; }
+  .notes { font-size: .9rem; }
+  .help { font-weight: 800; }
+  .tile button { margin-top: auto; min-height: 56px; background: #fff; color: #000; border-color: #000; }
+  .tile .badge { margin-top: auto; align-self: flex-start; background: #fff; color: #000; }
+  .OK { background: #0b6e2f; color: #fff; border-color: #043d18; }
+  .HELP { background: #ffb000; color: #000; border-color: #000; border-left-style: double; }
+  .HURT { background: #b3001b; color: #fff; border-color: #4d000c; }
+  .WAITING { background: #d0d0d0; color: #000; border-color: #555; border-left-style: dotted; }
+  .NO_ANSWER { background: #595959; color: #fff; border-color: #000; border-left-style: dashed; }
+  .SILENT { background: #000; color: #fff; border-color: #fff; outline: 3px solid #000; }
+  .NONE { background: #fff; color: #000; border-color: #777; border-width: 6px 6px 6px 16px; }
+  footer { margin-top: 32px; color: var(--muted); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div id="offline" class="box" role="alert" hidden></div>
+<header>
+  <h1>Neighbourhood check</h1>
+  <p id="rollcall" role="status">Loading…</p>
+  <p id="updated"></p>
+</header>
+<div id="summary"></div>
+<div class="actions">
+  <button type="button" id="start">Start roll-call</button>
+  <button type="button" id="drill">Start drill</button>
+</div>
+<div id="message" class="box" role="status" aria-live="polite" hidden></div>
+<section id="health" hidden>
+  <h2>Box problems</h2>
+  <div id="problems"></div>
+</section>
+<section id="requests" hidden>
+  <h2>Help requests</h2>
+  <div id="rows"></div>
+</section>
+<main id="tiles"></main>
+<footer id="notices" hidden></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const SYMBOLS = { OK: "✓", HELP: "!", HURT: "✚", WAITING: "…", NO_ANSWER: "?", SILENT: "✕", NONE: "○" };
+const NEEDS_VISIT = ["HELP", "HURT", "NO_ANSWER", "SILENT"];
+let lastUpdate = null;
+let latestRequest = 0;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function time(iso, seconds) {
+  const options = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  if (seconds) options.second = "2-digit";
+  return new Date(iso).toLocaleTimeString("en-GB", options);
+}
+
+function ago(iso, now) {
+  const minutes = Math.max(0, Math.floor((new Date(now) - new Date(iso)) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return `${Math.floor(minutes / 60)} h ago`;
+}
+
+function renderRollCall(rc) {
+  const line = $("rollcall");
+  let text = "No roll-call yet";
+  if (rc.active) text = `${rc.drill ? "Drill" : "Roll-call"} running since ${time(rc.started_at)}`;
+  else if (rc.started_at) text = `Last ${rc.drill ? "drill" : "roll-call"} finished, started ${time(rc.started_at)}`;
+  // Rewriting unchanged text would make screen readers repeat it.
+  if (line.dataset.text === text) return;
+  line.dataset.text = text;
+  line.replaceChildren(...(rc.drill ? [el("span", "DRILL", "badge drill"), " "] : []), text);
+}
+
+function tile(t, now) {
+  const card = el("article", "", `tile ${t.state}`);
+  const word = el("div", "", "word");
+  const symbol = el("span", `${SYMBOLS[t.state]} `);
+  symbol.setAttribute("aria-hidden", "true");
+  word.append(symbol, t.word);
+  card.append(el("h3", t.name), word, el("p", t.address), el("p", t.people), el("p", t.notes, "notes"));
+  card.append(el("p", t.last_press ? `Last press ${time(t.last_press)} (${ago(t.last_press, now)})` : "No press time"));
+  if (t.help) card.append(el("p", t.help, "help"));
+  if (t.visited) {
+    card.append(el("span", "✓ VISITED", "badge"));
+  } else if (NEEDS_VISIT.includes(t.state)) {
+    const button = el("button", "Mark visited");
+    button.type = "button";
+    button.dataset.node = t.node;
+    button.setAttribute("aria-label", `Mark visited: ${t.name}`);
+    button.onclick = () => post("/api/visited", { node: t.node }, button);
+    card.append(button);
+  }
+  return card;
+}
+
+function requestRow(r) {
+  const row = el("div", "", `request req-${r.status}`);
+  let detail = `Request ${r.code} · started ${time(r.started_at)}`;
+  if (r.volunteer) detail += ` · volunteer ${r.volunteer}`;
+  row.append(el("span", r.word, "word"), el("span", detail));
+  return row;
+}
+
+function render(board) {
+  renderRollCall(board.roll_call);
+  $("updated").textContent = `Updated ${time(board.updated_at, true)}`;
+  $("summary").replaceChildren(...board.counts.map(c => el("span", `${c.count} ${c.word}`, c.state)));
+
+  const list = el("ul");
+  for (const p of board.health) {
+    const detail = p.message.charAt(0).toLowerCase() + p.message.slice(1);
+    list.append(el("li", `${p.name} — ${p.kind === "silent" ? "box " : ""}${detail}`));
+  }
+  const fine = board.health_known ? "All boxes OK" : "Box health is not available";
+  $("problems").replaceChildren(board.health.length ? list : el("p", fine));
+  $("health").hidden = false;
+
+  let rows = board.requests.map(requestRow);
+  if (!board.requests_known) rows = [el("p", "Help requests are not available right now.")];
+  else if (!rows.length) rows = [el("p", "No help requests in the last day.")];
+  $("rows").replaceChildren(...rows);
+  $("requests").hidden = false;
+
+  const focused = document.activeElement?.dataset?.node;
+  $("tiles").replaceChildren(...board.tiles.map(t => tile(t, board.updated_at)));
+  if (focused) document.querySelector(`button[data-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+
+  $("notices").replaceChildren(el("p", "For the technical person"), ...board.notices.map(n => el("p", n)));
+  $("notices").hidden = !board.notices.length;
+}
+
+async function refresh() {
+  const request = ++latestRequest;
+  try {
+    const response = await fetch("/api/board", { cache: "no-store", signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(response.status);
+    const board = await response.json();
+    if (request !== latestRequest) return;
+    render(board);
+    lastUpdate = board.updated_at;
+    $("offline").hidden = true;
+  } catch (error) {
+    if (request !== latestRequest) return;
+    console.error(error);
+    const text = "Can't reach the gateway." + (lastUpdate ? ` Showing the last update from ${time(lastUpdate)}.` : "");
+    if ($("offline").textContent !== text) $("offline").textContent = text;
+    $("offline").hidden = false;
+  }
+}
+
+function say(text, good) {
+  const box = $("message");
+  box.textContent = text;
+  box.className = `box ${good ? "good" : "bad"}`;
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest" });
+}
+
+async function post(url, body, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+    const data = await response.json();
+    say(data.message || "That didn't work. Try again.", response.ok);
+  } catch (error) {
+    console.error(error);
+    say("Can't reach the gateway. Check the screen before trying again.", false);
+  }
+  button.disabled = false;
+  await refresh();
+}
+
+$("start").onclick = () => {
+  if (confirm("Start a real roll-call? Every Help Box will beep.")) post("/api/rollcall", { drill: false }, $("start"));
+};
+$("drill").onclick = () => {
+  if (confirm("Start a practice drill? No volunteers will be sent.")) post("/api/rollcall", { drill: true }, $("drill"));
+};
+
+async function poll() {
+  await refresh();
+  setTimeout(poll, 5000);
+}
+poll();
+</script>
+</body>
+</html>

@@ -1,8 +1,7 @@
 workflows thread notes
 ======================
 
-Decision (Moby, 2026-12-28): all Python. Not yet in top-level context.txt;
-shared decisions go there only after Moby confirms for the group.
+Decision (Moby, 2026-12-28): all Python. See ../docs/decisions.md.
 
 Layout
 - meshflows/models.py      dataclasses, queue names, status constants
@@ -41,7 +40,7 @@ Behaviour notes
 
 Run (Moby drives)
   terminal 1: temporal server start-dev --db-filename state.db
-  terminal 2: cd temporal-lora/workflows && .venv/bin/python -m meshflows.worker
+  terminal 2: cd workflows && .venv/bin/python -m meshflows.worker
   terminal 3: .venv/bin/python -m meshflows.demo rollcall   (then dispatch)
   Web UI http://localhost:8233 ; manual reply: python -m meshflows.inject '!h3' OK
   Tests: .venv/bin/python -m pytest -q   (spawns its own dev server)
@@ -51,3 +50,148 @@ Open
 - Request code = 16 bits of packet id; collision of a past code rejects a
   new request ("duplicate"). A workflow-assigned counter would fix it.
 - No GetVersion gating yet: fine while nothing long-lived runs.
+
+Queries (for the coordinator board; shapes not final)
+- RollCallWorkflow.tally() -> dict household_id -> status
+  (PENDING | OK | HELP | HURT | ESCALATED). Workflow ID: rollcall-active.
+- HouseholdCheckWorkflow.status() -> str. ID: <roll_call_id>-<household_id>.
+- DispatchRequestWorkflow.status() -> {status, volunteer, offered}
+  (status PENDING | ASSIGNED | COMPLETED | UNASSIGNED | STALE; offered is a
+  comma list of volunteer ids). ID: req-<code>.
+- Gaps a board will hit: no requester node, need text or timestamps in the
+  dispatch query; no list of open requests (use visibility, ID prefix req-).
+
+Bridge contract: the "Contracts the real bridge must match" section above is
+the source of truth.
+
+Accessibility proposal vs router.route_inbound (proposal only, no code
+changed; read against ../docs/protocol.md)
+Correction to the first pass: RC / RCD / RC END are outbound texts from the
+gateway to boxes, not inbound kinds. The router needs no RC parsing. How a
+roll-call is started (coordinator board, CLI) is not specified.
+Fits as is
+- OK / HELP / HURT parse; routing is by sender node, so channel-0
+  broadcasts work. Roster is already keyed by node ID.
+- ACK after the signal call: route_inbound returns after signal/start. ACK
+  on signaled | started | duplicate (a duplicate must be ACKed, the box is
+  resending because the earlier ACK was lost). Not on ignored or an RPC
+  error. no_workflow is currently the OK-outside-roll-call case, see below.
+- Unknown kinds (BOOT) return "ignored" today.
+Changes needed
+- Parser: "<code> <n>" replaces free text, so HELP's arg becomes the counter,
+  not a need. Dispatch needs a default need ("visit") and a priority for HURT.
+- INJURED vs HURT: Moby said INJURED, protocol and code say HURT.
+- Dedupe key: (node, code, n), n in 0-99 and reused on resend. Because n
+  wraps, workflow seen-sets are not enough and a request code derived from
+  it would collide with an old req-<code> (REJECT_DUPLICATE then blocks a
+  genuine new request). Request ID needs another scheme, e.g. a bridge-side
+  recent-press window per node (covers the 30/60/120 s resends) plus an ID
+  from node + time, or a counter assigned by a workflow.
+- HELP/HURT outside a roll-call: today no_workflow; must start a dispatch
+  (signal rollcall-active first, fall through to start on NOT_FOUND).
+- Later press wins: household child keeps the first reply. Needs
+  last-wins/upgrade (OK then HURT escalates and starts dispatch).
+- OK outside a roll-call: "last-OK time" has no home. Options: a long-lived
+  per-household state workflow (query last_ok, which also serves the board)
+  or just a search attribute update; neither exists.
+- Drill (RCD): a RollCallInput flag. In a drill the ping text is "RCD <id>"
+  and HELP/HURT are recorded but never escalate or dispatch.
+- RC END <id>: new outbound send to every household when a roll-call closes
+  (today only the coordinator gets a summary). RC <id> ping text needs the
+  bell char and the roll-call id.
+- Resend until answered: today 2 pings, each with 5 send attempts, then
+  escalate. Protocol wants resend RC until answered or timed out; needs a
+  ping interval within an overall deadline, and unbounded send retries for
+  offline nodes (Tuning).
+- Requester feedback: replace the free-text messages with COMING (accept),
+  STILL LOOKING (each reassignment), DONE (close). DONE stays an inbound
+  volunteer message; the word is reused in the other direction.
+- Daily health sweep (BOOT + battery telemetry, silent > 6 h, battery < 30%)
+  is new scope: a scheduled workflow and a bridge telemetry path. Telemetry
+  is not text, so it is outside route_inbound as written.
+
+Pending-changes plan (nothing built; waiting on Moby)
+Sources: ../docs/protocol.md and the coordinator board requests 1-7 in
+../docs/decisions.md. Decisions that gate the rest come first.
+
+Decision A: how a roll-call escalation works.
+  Today a silent or HELP/HURT household gets one text to one volunteer, with
+  no reply handling. The board's items 2 and 3 want "accepted" and a
+  visited close-out, and the protocol wants HELP/HURT to start a dispatch.
+  Proposal: escalation starts a DispatchRequestWorkflow child for that
+  household (need "visit", HURT high priority). Accept, reassign, DONE and
+  visited then come from one mechanism, and the board's household and
+  request views are the same data. Drills skip the child.
+Decision B: where per-node state lives (board items 5 and 6, protocol
+  last-OK, BOOT, battery, daily sweep).
+  OK outside a roll-call has no workflow to attach to, so a search
+  attribute alone cannot hold it. Proposal: one long-lived
+  BoxStateWorkflow per node, ID box-<node>, started by signal-with-start
+  from the router/bridge on every press, reply or telemetry packet.
+  Signals: press(code, n, time), telemetry(battery, time). Query: state
+  {last_heard, last_ok, last_press, battery}. It can own the "silent > 6 h"
+  and "battery < 30%" timers, so the sweep is per-node timers, not a cron
+  scan, and continues-as-new to bound history. The board lists boxes by
+  visibility ID prefix box-. Search attributes (LastHeard, Battery) are an
+  optional index for filtering; they need registering on the server.
+  Costs: every packet signals a workflow; the bridge needs a telemetry path.
+Decision C: roster and keys.
+  One roster file read by load_roster: CSV with node ID, role
+  (household|volunteer|coordinator), household id, name, address, people,
+  notes, lat, lon. Path from env (e.g. /etc/mesh/roster.csv); loaded at
+  roll-call start, so edits apply to the next one. Roll-call results and
+  queries move to node-ID keys, which item 2 already asks for.
+
+Per item
+1 drill: RollCallInput.drill (default false). Sends "RCD <id>", records
+  replies, never escalates or dispatches. Board must stop refusing drills.
+2 households query: on RollCallWorkflow, keyed by node ID: status,
+  last_press_at, press_code, escalated_to, accepted. "accepted" needs
+  Decision A. Keep tally during the transition.
+3 visited(node) signal: on RollCallWorkflow, forwarded to the child, which
+  stops escalating or closes its dispatch. Add the same on
+  DispatchRequestWorkflow so the board can close a request it did not see
+  start.
+4 dispatch status: add requester_node, need, started_at, assigned_at,
+  closed_at, volunteer_name (times from workflow.now). Optional search
+  attribute RequesterNode; needs server registration (gateway/README.md).
+5 box health source: BoxStateWorkflow query (Decision B); bridge owns
+  writing telemetry into it.
+6 last OK outside a roll-call: BoxStateWorkflow.last_ok (Decision B).
+7 shared roster: Decision C. Volunteers need lat/lon and a node ID there
+  too, since ranking uses them.
+
+Order once decided: 1 and 7 are independent and small. 2, 3 and 4 follow
+Decision A. 5 and 6 follow Decision B, and the router/bridge changes
+(press counter dedupe, ACK, HELP/HURT outside a roll-call) share that
+signal path. No GetVersion needed while nothing long-lived is deployed.
+
+Help Box firmware requirements (../docs/protocol.md;
+proposal, nothing built, waiting on Moby)
+Bridge-side (router / bridge process, not workflows)
+- Re-ACK every resend, never dedupe the ACK. Dedupe the signal on
+  (node, code, n) over about 10 minutes (a press resends for about 210 s;
+  n wraps at 100). Caveat: ACK only after the first signal call actually
+  returned; if it failed, a resend must retry the signal, so the dedupe
+  entry is recorded after success, not on receipt.
+- ACK BOOT too (box goes red after about 4 minutes without one); a late ACK
+  still turns it green. BOOT also signals BoxStateWorkflow (Decision B).
+- Trim and strip control characters from inbound box text before parsing;
+  boxes send no newline. Lines over 63 characters are ignored by boxes, so
+  every text sent to a box must stay under that.
+- Gateway node needs a fixed ShortName (e.g. GW1) so boxes ignore other
+  senders; a firmware/config item for the gateway/ and radios/ folders.
+Workflows
+- RC ids are alphanumeric, at most 8 characters. The roll-call id today is
+  "rc-<unix time>" (13 characters, with a dash); it needs a short id such
+  as base36 of the time. Child workflow IDs can stay long.
+- Resending the same RC id makes the box ask again, which matches
+  resend-until-answered. The ping loop must reuse the id and send plain
+  "RC <id>" (or "RCD <id>") to boxes.
+- Requester feedback order: STILL LOOKING on each reassignment, then COMING
+  again once a volunteer is assigned if any STILL LOOKING went out (the box
+  shows STILL LOOKING over COMING). DONE clears both but not red.
+  The free-text requester messages in DispatchRequestWorkflow are replaced by
+  these fixed words.
+- Box health has no battery from the box itself; it comes from the T3's
+  device telemetry plus BOOT, which feeds BoxStateWorkflow telemetry.
