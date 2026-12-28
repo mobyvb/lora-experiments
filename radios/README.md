@@ -36,9 +36,10 @@ Verify with `meshtastic --info` (firmware version, hardware model, region).
 
 Troubleshooting:
 
-- **Boot loop after a web flash** (`flash read err, 1000` repeating): erase and write
-  the factory image with esptool instead. Download `firmware-tlora-v2-1-1_6-<version>.factory.bin`
-  from the release zip, then
+- **Boot loop after a web flash** (`flash read err, 1000` repeating): usually the wrong
+  board was selected in the flasher. Pick "LILYGO T-LoRa V2.1-1.6" for the T3 v1.6.1 and flash
+  again with "full erase and install". If it still loops, erase and write the factory image with
+  esptool: download `firmware-tlora-v2-1-1_6-<version>.factory.bin` from the release zip, then
   `esptool --port <port> erase-flash` and
   `esptool --port <port> --baud 115200 write-flash 0x0 <file>`.
 - **`Resource busy` from the CLI:** a browser flasher tab or another program still holds the
