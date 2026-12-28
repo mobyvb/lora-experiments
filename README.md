@@ -86,6 +86,6 @@ Never commit channel keys, channel URLs or a real household roster.
 
 ## License
 
-[MIT](LICENSE). The bridge and radio scripts import the
+[MIT](LICENSE). `bridge/` and `radios/packet_logger.py` depend on the
 [meshtastic](https://github.com/meshtastic/python) Python library, which is
-GPL-3.0; distributing them bundled with it falls under GPL-3.0 terms.
+licensed GPL-3.0. Check its terms before redistributing them together.
