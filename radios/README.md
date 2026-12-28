@@ -187,7 +187,7 @@ Caveats:
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
 | T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
 | T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
-| CP-1 | Cardputer (build `m5stack_cardputer`) | n/a | ? | `!02e96640` | cp-1 | Meshtastic preinstalled; reports hwModel `HELTEC_MESH_SOLAR` |
+| CP-1 | Cardputer (build `m5stack_cardputer`) | n/a | 2.7.4 | `!02e96640` | cp-1 | Meshtastic preinstalled; reports hwModel `HELTEC_MESH_SOLAR` |
 | CP-2 | Cardputer-ADV | n/a | 2.7.22 | `!857853d0` | cp-2 | |
 | CP-3? | ? | n/a | ? | `!?` | | |
 
