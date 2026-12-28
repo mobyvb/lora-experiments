@@ -26,7 +26,9 @@ or microcontroller hardware.
 | 6 | One-button INJURED pendant | Later |
 
 A companion board is used because stock Meshtastic can't map several buttons to
-fixed messages.
+fixed messages. The prototype is an Arduino sketch on a SparkFun RedBoard with a
+SparkFun MIDI Shield, linked to the T3's Serial module (TEXTMSG) at 9600 baud;
+a XIAO RP2040 is the candidate board for a finished box.
 
 ## What the technical person needs
 
@@ -43,10 +45,9 @@ fixed messages.
 The Temporal Web UI is for the technical person only.
 
 Household card draft: "When it beeps, press the button that fits. Green light
-means we heard you. Still red after two minutes: press again, then go to your
-contact neighbour." Back: "Orange blink means low battery: plug it in. Box dark:
-call [technical person]." The sketch turns red at 4 minutes, not 2, so the card
-needs to match before printing.
+means we heard you. Red light means we didn't hear you: press again, then go to
+your contact neighbour." Back: "Orange blink means low battery: plug it in. Box
+dark: call [technical person]."
 
 ## Reliability
 
