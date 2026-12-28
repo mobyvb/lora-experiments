@@ -30,7 +30,7 @@ Research notes (private): https://claude.ai/artifact/QLNeKpEZMpFoLKSEYc1iqn
 | Status | Question |
 |---|---|
 | Open | Message codes (OK/HELP/HURT/BOOT and replies): proposed only, see [protocol.md](protocol.md) |
-| Open | The button reads INJURED but the wire code is HURT. Keep both, or rename one? |
+| Confirmed | The INJURED button sends the wire code HURT (shorter on air) |
 | Open | Gateway short name `GW1`: proposed; the sketch currently accepts any sender |
 | Open | Should a household escalation start a `DispatchRequestWorkflow` child? (Proposal: yes; drills skip it) |
 | Open | Where per-box state lives (last OK, BOOT, battery, silence). Proposal: one long-lived `BoxStateWorkflow` per node |
@@ -81,9 +81,7 @@ From a cross-check of all components (Dec 28, 2026). Fix these before an end-to-
 | The parser must still accept free text (`HELP water`, `NEED ...`) from Cardputers | `workflows/meshflows/router.py` | Workflows |
 | Workflows still generate roll-call IDs as `rc-<unix time>` (13 chars); boxes accept at most 8. Agreed format: base36 of the Unix time, 6 lowercase alphanumerics, as `roll_call_id()` in the coordinator board | `workflows/meshflows/demo.py` | Workflows |
 | The worker is a simulator demo: runs a fake radio on `radio-gw1`, ignores `mesh.env` queues; `/opt/mesh/bin/workflow-worker` doesn't exist | `workflows/meshflows/worker.py`, `gateway/config/` | Workflows |
-| Second-gateway failover via `radio-gw2` is described but not implemented | `gateway/README.md`, `workflows/meshflows/models.py` | Gateway (drop the claim) or workflows (build it) |
+| Second-gateway failover is marked not implemented; it needs a fourth radio and workflow support | `gateway/README.md` | Later |
 | Roster has no device type, so a Cardputer household would get a bare `RC ab12` | roster plan | Workflows |
-| Nobody records each radio's real node ID (`!xxxxxxxx`) for the roster | `radios/README.md` inventory | Radios |
-| `setup.sh` doesn't create `/opt/mesh/venv` or install the Python packages | `gateway/scripts/setup.sh` | Gateway |
 | Gateway short name `GW1` proposed but not set anywhere; the box accepts any sender | `radios/README.md`, `help-box/help_box/help_box.ino` | Confirm, then radios and help-box |
 | No owner for an end-to-end test of radio, bridge, workflows and board | | Unassigned |

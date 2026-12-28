@@ -27,14 +27,7 @@ Three T3s cannot cover gateway, relay, Help Box and a second gateway at once; se
 Read the sticker or silkscreen on each board and module, and the antenna label.
 US region needs 915 MHz hardware. Do not configure an 868 board as US.
 
-| ID | Type | Variant | Firmware | Name | Notes |
-|---|---|---|---|---|---|
-| T3-1 | T3 v1.6.1 | ? | ? | | |
-| T3-2 | T3 v1.6.1 | ? | ? | | |
-| T3-3 | T3 v1.6.1 | ? | ? | | |
-| CP-1 | Cardputer | n/a | ? | | Meshtastic preinstalled |
-| CP-2 | Cardputer | n/a | ? | | |
-| CP-3? | Cardputer | n/a | ? | | |
+Per-radio inventory (variant, firmware, node ID) lives in [radios/README.md](../radios/README.md#inventory).
 
 ## Notes
 
