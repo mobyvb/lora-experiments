@@ -90,7 +90,9 @@ def main():
     if new_file:
         writer.writeheader()
 
-    pub.subscribe(make_handler(writer, fh, iface), "meshtastic.receive")
+    # pubsub keeps only a weak reference, so the handler must stay referenced here.
+    handler = make_handler(writer, fh, iface)
+    pub.subscribe(handler, "meshtastic.receive")
     print(f"Logging to {args.out}. Ctrl-C to stop.", file=sys.stderr)
     try:
         while True:
