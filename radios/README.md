@@ -29,10 +29,23 @@ stable (not alpha/beta) firmware version on all nodes.
 | Device | Target and notes |
 |---|---|
 | LILYGO T3 v1.6.1 | "LILYGO T-LoRa V2.1-1.6". Choose "update" if already Meshtastic, "full erase and install" if it misbehaves. |
-| Cardputer Mesh Kit | The Cardputer / Cardputer ADV target matching the hardware. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in if it doesn't enumerate. |
+| Cardputer Mesh Kit | Usually already flashed: check with `meshtastic --info` and only reflash if it doesn't work. If you must, use the target matching the hardware. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in if it doesn't enumerate. |
 | Cardputer with Meshtastic preinstalled | Run `meshtastic --info` first; reflash only if its version differs a lot from the others. |
 
 Verify with `meshtastic --info` (firmware version, hardware model, region).
+
+Troubleshooting:
+
+- **Boot loop after a web flash** (`flash read err, 1000` repeating): erase and write
+  the factory image with esptool instead. Download `firmware-tlora-v2-1-1_6-<version>.factory.bin`
+  from the release zip, then
+  `esptool --port <port> erase-flash` and
+  `esptool --port <port> --baud 115200 write-flash 0x0 <file>`.
+- **`Resource busy` from the CLI:** a browser flasher tab or another program still holds the
+  port. Disconnect or close it.
+- The T3 v1.6.1 has only a reset button, so the on-screen menus are unusable; use the CLI.
+- A preinstalled Cardputer may report an odd `hwModel` (seen: `HELTEC_MESH_SOLAR`) yet
+  still message normally.
 
 **Record each radio's node ID right after flashing.** `meshtastic --info` prints it
 as `!xxxxxxxx` (the `"id"` under `Owner`/`My info`); copy it into the inventory
