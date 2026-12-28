@@ -105,7 +105,7 @@ messages, so the bridge parses one vocabulary. Open.
 | Argument after HELP | Read as the need | It is the press counter |
 | HELP/HURT outside a roll-call | `no_workflow` | Start dispatch |
 | Roll-call ping | `Roll call: reply OK, HELP <need> or HURT` | `RC <id>` |
-| Roll-call id | `rc-<unix time>`, 13 characters | 8 alphanumeric max |
+| Roll-call id | `rc-<unix time>`, 13 characters (workflows demo) | Base36 of the Unix time, 6 lowercase alphanumerics (box limit 8); coordinator board done |
 | Pings | 2, then escalate | Resend until answered or deadline |
 | Second reply from a household | Ignored | Later press wins |
 | ACK, `RC END`, drill, `BOOT` | None | Required |

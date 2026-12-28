@@ -79,7 +79,7 @@ From a cross-check of all components (Dec 28, 2026). Fix these before an end-to-
 | No radio bridge: serial ownership, `send_text` with ack, `route_inbound`, ACK, dedupe, telemetry | contract in [workflows/](../workflows/README.md) | Unassigned |
 | Workflows don't speak the box protocol yet: ping text isn't `RC <id>`, nothing sends `ACK`, BOOT ignored, HELP/HURT outside a roll-call dropped | `workflows/meshflows/router.py`, `workflows.py` vs `help-box/help_box/protocol.h` | Workflows, after the message codes are decided |
 | The parser must still accept free text (`HELP water`, `NEED ...`) from Cardputers | `workflows/meshflows/router.py` | Workflows |
-| Roll-call IDs are `rc-<unix time>` (13 chars); boxes accept at most 8 alphanumerics | `workflows/meshflows/demo.py`, `coordinator-board/board/temporal_backend.py` | Workflows and coordinator board |
+| Workflows still generate roll-call IDs as `rc-<unix time>` (13 chars); boxes accept at most 8. Agreed format: base36 of the Unix time, 6 lowercase alphanumerics, as `roll_call_id()` in the coordinator board | `workflows/meshflows/demo.py` | Workflows |
 | The worker is a simulator demo: runs a fake radio on `radio-gw1`, ignores `mesh.env` queues; `/opt/mesh/bin/workflow-worker` doesn't exist | `workflows/meshflows/worker.py`, `gateway/config/` | Workflows |
 | Second-gateway failover via `radio-gw2` is described but not implemented | `gateway/README.md`, `workflows/meshflows/models.py` | Gateway (drop the claim) or workflows (build it) |
 | Roster has no device type, so a Cardputer household would get a bare `RC ab12` | roster plan | Workflows |
