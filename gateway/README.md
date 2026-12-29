@@ -1,11 +1,11 @@
 # Gateway runbook: Beelink Mini S, Ubuntu 24.04 LTS
 
-Status: **untested on hardware.** Ubuntu is installed on the author's mini PC;
-the scripts and services here have not been run on it. Only verified so far: the
-CLI flags used below, and that a `kill -9` + restart of
-`temporal server start-dev` with `--db-filename` and
-`--sqlite-pragma synchronous=FULL` keeps a started workflow (tested on macOS,
-CLI 1.10.2, server 1.32.3). Mark each step when you run it and note surprises here.
+Status: run on the author's Beelink (Ubuntu 24.04): `setup.sh`, the four
+services, LAN access to the Temporal UI and coordinator board, the clean-reboot
+test (A), a power pull (B), the no-internet test (C), and the T3 on `/dev/t3-gw1`
+via `--by-serial`, with the bridge receiving radio messages after a restart.
+Not yet recorded: the replug/reboot check of the T3 name (D) and the BIOS
+setting name. Mark each step when you run it and note surprises here.
 
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
@@ -164,7 +164,7 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 
 | Item | Note |
 |---|---|
-| T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`, read on macOS); not yet seen on Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
+| T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`); same IDs on macOS and Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
 | BIOS setting | Name and location of "restore on AC power loss" on the Beelink not confirmed. |
 | `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
 | Second-gateway failover | Not implemented. `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
