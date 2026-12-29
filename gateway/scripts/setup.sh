@@ -34,7 +34,10 @@ pipw() { sudo -u mesh /opt/mesh/venv/bin/pip wheel -q -w /opt/mesh/wheelhouse --
 pipw "$src/workflows"   # meshbridge depends on meshflows, so build it first
 pipw "$src/bridge" "$src/coordinator-board"
 rm -rf "$src"
-sudo -u mesh /opt/mesh/venv/bin/pip install -q --no-index --find-links /opt/mesh/wheelhouse --upgrade meshflows meshbridge coordinator-board
+pipi() { sudo -u mesh /opt/mesh/venv/bin/pip install -q --no-index --find-links /opt/mesh/wheelhouse "$@"; }
+pipi --upgrade meshflows meshbridge coordinator-board   # third-party dependencies
+# Same version number every build, so pip would skip these without a forced reinstall.
+pipi --force-reinstall --no-deps meshflows meshbridge coordinator-board
 
 # Launchers: radio-bridge, workflow-worker (below) and the coordinator board; roster/state live under /opt/mesh.
 rm -rf /opt/mesh/coordinator-board
