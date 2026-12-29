@@ -85,8 +85,10 @@ until step 4; with no radio, treat the other checks as the pass criteria.)
    ```bash
    sudo ./scripts/make-udev-rule.sh /dev/ttyUSB0 t3-gw1   # or /dev/ttyACM0
    ```
-   It prints vendor:product (CP210x is `10c4:ea60`; CH9102 is `1a86:55d4`)
-   and serial. Report these
+   It prints vendor:product and serial. The gateway T3 is a CH9102
+   (`1a86:55d4`, serial `58DD013553` as read on the Mac), so on Linux expect
+   `/dev/ttyACM0`. Its serial looks unique, so add `--by-serial` to keep the
+   name when the T3 changes port (other boards: check their serials differ). Report these
    back: if serial is unique per board it can be used instead of the port.
 3. Confirm: `ls -l /dev/t3-gw1` points at the tty and group is dialout.
 4. Unplug and replug, then reboot, and confirm the link returns. Moving the
@@ -162,7 +164,7 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 
 | Item | Note |
 |---|---|
-| T3 USB id | The bridge chip is CP210x (`10c4:ea60`) or CH9102 (`1a86:55d4`, shows up as `ttyACM0`); the rule script reads the real IDs. Serial uniqueness across boards unknown, so the udev rule pins the physical port. |
+| T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`, read on macOS); not yet seen on Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
 | BIOS setting | Name and location of "restore on AC power loss" on the Beelink not confirmed. |
 | `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
 | Second-gateway failover | Not implemented. `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
