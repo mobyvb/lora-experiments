@@ -22,13 +22,10 @@ class Script:
 # Matched to households by roster position.
 SCRIPTS = [
     Script(m.OK, press=4, battery=92),
-    Script(m.OK, press=7, battery=78),
     Script(m.HELP, press=10, help_at=20, battery=85),
     Script(m.HURT, press=12, help_at=25, battery=66),
-    Script(m.NO_ANSWER, battery=100, heard_ago=timedelta(minutes=40)),
-    Script(m.OK, press=15, battery=71),
+    Script(m.NO_ANSWER, battery=22, heard_ago=timedelta(minutes=40)),
     Script(m.SILENT, battery=60, heard_ago=timedelta(hours=9)),
-    Script(m.OK, press=18, battery=22),
 ]
 
 

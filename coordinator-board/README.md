@@ -56,7 +56,7 @@ Then open `http://<mini-pc-ip>:8080` from a phone on the gateway's Wi-Fi.
 Columns: `node,household_id,name,address,people,notes`. `household_id`
 must match the workflows roster id (the roll-call tally is keyed by it).
 
-`roster.example.csv` holds invented sample households. For real ones, copy it to
+`roster.example.csv` holds a sample crew (the Millennium Falcon). For real ones, copy it to
 `roster.csv` (ignored by git) and set `BOARD_ROSTER` to that file; on the gateway,
 add it to `/etc/mesh/mesh.env`. Never commit a real roster.
 

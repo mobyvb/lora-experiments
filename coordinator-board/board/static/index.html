@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neighbourhood check</title>
+<title>Falcon crew check</title>
 <style>
   :root {
-    --bg: #eceef1; --surface: #fff; --fg: #0d1117; --muted: #3d4650; --line: #bcc3cc; --focus: #0047d6;
+    --bg: #d6d1c4; --surface: #f4f1e9; --fg: #16202a; --muted: #3b4650; --line: #8d8777; --focus: #0047d6; --accent: #0b6e7f;
+    --display: "Avenir Next Condensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
     --r: 10px; --r-small: 6px;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0b0d10; --surface: #171b21; --fg: #f4f6f8; --muted: #c2c9d2; --line: #3b434e; --focus: #8ab8ff; }
+    :root { --bg: #0e151c; --surface: #18222c; --fg: #eef3f6; --muted: #c3ced6; --line: #3a4755; --focus: #8ab8ff; --accent: #5cc8d9; }
   }
   * { box-sizing: border-box; }
   body {
@@ -20,13 +21,14 @@
   }
   [hidden] { display: none !important; }
   h1, h2, h3, p { margin: 0; }
-  h1 { font-size: 1.8rem; line-height: 1.15; letter-spacing: -.01em; }
-  h2 { font-size: 1.35rem; line-height: 1.25; }
+  h1, h2, h3 { font-family: var(--display); letter-spacing: .02em; }
+  h1 { font-size: 2.2rem; line-height: 1.1; font-weight: 800; }
+  h2 { font-size: 1.5rem; line-height: 1.2; }
 
   header {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s1) var(--s4);
     padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line);
-    border-top: 6px solid var(--fg); border-radius: var(--r);
+    border-top: 8px solid var(--accent); border-radius: 6px 24px 6px 24px;
   }
   .heading { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
   header .heading { grid-column: 1 / -1; justify-content: space-between; }
@@ -105,7 +107,15 @@
     background: var(--s-bg); color: var(--s-fg); border: 3px solid var(--s-edge);
     border-left-width: 14px; border-radius: var(--r);
   }
-  .tile h3 { font-size: 1.5rem; line-height: 1.2; }
+  .tile h3 { font-size: 1.7rem; line-height: 1.1; }
+  .tile { border-radius: 6px 24px 6px 24px; }
+  .who { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s2); }
+  .who p { font-size: 1rem; }
+  .crest {
+    display: flex; flex: none; align-items: center; justify-content: center; width: 56px; height: 56px; margin: 6px;
+    border-radius: 50%; background: var(--s-fg); color: var(--s-bg); font: 800 1.35rem/1 var(--display);
+    box-shadow: 0 0 0 3px var(--s-bg), 0 0 0 6px var(--s-edge);
+  }
   .word { font-size: 1.9rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; }
   .tile .word { padding-bottom: var(--s3); margin-bottom: var(--s2); border-bottom: 2px solid; }
   .notes { font-size: 1rem; }
@@ -168,17 +178,17 @@
 <div id="offline" class="box" role="alert" hidden></div>
 <header>
   <div class="heading">
-    <h1>Neighbourhood check</h1>
+    <h1>Falcon crew check</h1>
     <div class="tip">
       <button type="button" class="info" aria-label="What is this page?" aria-expanded="false" aria-describedby="tip-page"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-page" role="tooltip" hidden><div>This page shows every household's Help Box. It updates by itself every few seconds.</div></div>
+      <div class="bubble" id="tip-page" role="tooltip" hidden><div>This page shows every crew member's Help Box. It updates by itself every few seconds.</div></div>
     </div>
   </div>
   <div class="heading">
     <p id="rollcall" role="status">Loading…</p>
     <div class="tip">
       <button type="button" class="info" aria-label="What is the roll-call line?" aria-expanded="false" aria-describedby="tip-rollcall"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-rollcall" role="tooltip" hidden><div>A roll-call asks every household if they are OK. This line says whether one is running, and when the last one started. A drill is a practice.</div></div>
+      <div class="bubble" id="tip-rollcall" role="tooltip" hidden><div>A roll-call asks every crew member if they are OK. This line says whether one is running, and when the last one started. A drill is a practice.</div></div>
     </div>
   </div>
   <p id="updated"></p>
@@ -190,7 +200,7 @@
     <div class="bubble" id="tip-legend" role="tooltip" hidden>
       <div>
         <ul>
-          <li><span class="OK"><span aria-hidden="true">✓</span> OK</span> Everyone in the household is fine.</li>
+          <li><span class="OK"><span aria-hidden="true">✓</span> OK</span> They're fine.</li>
           <li><span class="HELP"><span aria-hidden="true">!</span> NEEDS HELP</span> They need help, but it is not urgent.</li>
           <li><span class="HURT"><span aria-hidden="true">✚</span> INJURED</span> Someone is hurt.</li>
           <li><span class="WAITING"><span aria-hidden="true">…</span> NO ANSWER YET</span> Waiting for them to press a button.</li>
@@ -216,7 +226,7 @@
     <button type="button" id="start">Start roll-call</button>
     <div class="tip">
       <button type="button" class="info" aria-label="What is Start roll-call?" aria-expanded="false" aria-describedby="tip-start"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-start" role="tooltip" hidden><div>Every Help Box beeps and asks the household to press a button. A volunteer checks on households that don't answer.</div></div>
+      <div class="bubble" id="tip-start" role="tooltip" hidden><div>Every Help Box beeps and asks its crew member to press a button. A volunteer checks on anyone who doesn't answer.</div></div>
     </div>
   </div>
   <div class="action">
@@ -234,7 +244,7 @@
     <h2>Box problems</h2>
     <div class="tip">
       <button type="button" class="info" aria-label="What is Box problems?" aria-expanded="false" aria-describedby="tip-health"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-health" role="tooltip" hidden><div>Boxes we haven't heard from in 6 hours, or with a battery under 30%. Ask the household to plug the box in, or tell the technical person.</div></div>
+      <div class="bubble" id="tip-health" role="tooltip" hidden><div>Boxes we haven't heard from in 6 hours, or with a battery under 30%. Ask them to plug the box in, or tell the technical person.</div></div>
     </div>
   </div>
   <div id="problems"></div>
@@ -251,10 +261,10 @@
 </section>
 </div>
 <div class="heading households">
-    <h2>Households</h2>
+    <h2>Crew</h2>
     <div class="tip">
-      <button type="button" class="info" aria-label="What is Households?" aria-expanded="false" aria-describedby="tip-households"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-households" role="tooltip" hidden><div>One card for each household. Press Mark visited once someone has checked on that household.</div></div>
+      <button type="button" class="info" aria-label="What is Crew?" aria-expanded="false" aria-describedby="tip-households"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-households" role="tooltip" hidden><div>One card per crew member. Press Mark visited once someone has checked on them.</div></div>
     </div>
 </div>
 <main id="tiles"></main>
@@ -298,13 +308,25 @@ function renderRollCall(rc) {
   line.replaceChildren(...(rc.drill ? [el("span", "DRILL", "badge drill"), " "] : []), text);
 }
 
+function initials(name) {
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  return name.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase();
+}
+
 function tile(t, now) {
   const card = el("article", "", `tile ${t.state}`);
   const word = el("div", "", "word");
   const symbol = el("span", `${SYMBOLS[t.state]} `);
   symbol.setAttribute("aria-hidden", "true");
   word.append(symbol, t.word);
-  card.append(el("h3", t.name), word, el("p", t.address), el("p", t.people), el("p", t.notes, "notes"));
+  const who = el("div", "", "who");
+  const crest = el("span", initials(t.name), "crest");
+  crest.setAttribute("aria-hidden", "true");
+  const name = el("div");
+  name.append(el("h3", t.name), el("p", t.address));
+  who.append(crest, name);
+  card.append(who, word, el("p", t.people), el("p", t.notes, "notes"));
   card.append(el("p", t.last_press ? `Last press ${time(t.last_press)} (${ago(t.last_press, now)})` : "No press time"));
   if (t.help) card.append(el("p", t.help, "help"));
   if (t.visited) {

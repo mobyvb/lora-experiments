@@ -1,9 +1,6 @@
 node,household_id,name,address,people,notes
-!h1,h1,The Garcias,1 Oak St,"Maria, Tom (2 kids)",Dog in yard
-!h2,h2,The Okafors,2 Oak St,"Ada, Chidi",Hard of hearing — knock loudly
-!h3,h3,Mr. Lindqvist,9 Elm Ave,Per,Uses a wheelchair
-!h4,h4,The Nguyens,12 Elm Ave,"Linh, Bao, Grandma Thu",Grandma needs oxygen
-!h5,h5,Ms. Abernathy,4 Cedar Ct,June,Lives alone
-!h6,h6,The Patels,7 Cedar Ct,"Ravi, Meena (1 baby)",Use the side door
-!h7,h7,The Kowalskis,3 Birch Ln,"Jan, Ola",Long gravel driveway
-!h8,h8,The Lees,15 Birch Ln,"Sam, Kit",Cat indoors
+!h1,h1,Han Solo,Cockpit - left seat,Captain,Says he has a bad feeling about this
+!h2,h2,Leia Organa,Smuggler's hold,Passenger,Will tell you what to do whether you ask or not
+!h3,h3,Luke Skywalker,Gunnery well,Gunner,Pilot at heart; keep him off the quad lasers when tired
+!h4,h4,R2-D2,Engine room,Astromech,Beeps instead of answering
+!h5,h5,Lando Calrissian,Dejarik lounge,Former owner,Last seen heading for Cloud City

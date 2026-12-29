@@ -22,16 +22,16 @@ def client():
 
 def test_board_has_a_tile_with_a_word_per_household(client):
     tiles = client.get("/api/board").json()["tiles"]
-    assert len(tiles) == 8
+    assert len(tiles) == 5
     assert all(t["word"] for t in tiles)
-    assert tiles[6]["word"] == "BOX SILENT"
+    assert tiles[4]["word"] == "BOX SILENT"
 
 
 def test_health_lists_silent_and_low_battery_boxes(client):
     health = client.get("/api/board").json()["health"]
     assert [(p["name"], p["message"]) for p in health] == [
-        ("The Kowalskis", "Not heard for 9 hours"),
-        ("The Lees", "Battery 22%"),
+        ("R2-D2", "Battery 22%"),
+        ("Lando Calrissian", "Not heard for 9 hours"),
     ]
 
 
@@ -43,9 +43,9 @@ def test_second_roll_call_is_refused(client):
 
 
 def test_mark_visited(client):
-    assert client.post("/api/visited", json={"node": "!h4"}).status_code == 200
+    assert client.post("/api/visited", json={"node": "!h3"}).status_code == 200
     tiles = client.get("/api/board").json()["tiles"]
-    assert [t["node"] for t in tiles if t["visited"]] == ["!h4"]
+    assert [t["node"] for t in tiles if t["visited"]] == ["!h3"]
 
 
 def test_requests_are_sorted_and_old_done_ones_hidden():
