@@ -12,8 +12,7 @@ Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
 
 `setup.sh` installs the real radio bridge (`meshbridge`), workflow worker
-(`meshflows`) and coordinator board into `/opt/mesh/venv`. None of it has run
-on the mini PC yet.
+(`meshflows`) and coordinator board into `/opt/mesh/venv`.
 
 ## 0. Prepare (this Mac)
 - Download Ubuntu Server 24.04 LTS ISO onto the Ventoy stick (or use the
