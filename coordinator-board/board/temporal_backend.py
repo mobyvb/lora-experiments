@@ -156,7 +156,7 @@ class TemporalBackend:
             # A drill without the flag would be a real roll-call and page volunteers.
             if DRILL_INPUT_FIELD is None:
                 raise ActionError(
-                    "Drills aren't set up on the gateway yet. Ask the technical person."
+                    "Drills aren't set up on the gateway yet. Ask the network operator."
                 )
             arg[DRILL_INPUT_FIELD] = True
         client = await self._connect()
