@@ -51,7 +51,6 @@ async def route_inbound(
                 if kind == m.OK or not no_roll_call:
                     raise
             # Outside a roll-call, HELP and HURT are handled as a help request.
-            msg = m.Msg(node, packet_id, kind, f"{kind} {arg}".strip(), lat, lon)
             kind = m.NEED
         if kind == m.NEED:
             await client.start_workflow(

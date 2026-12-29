@@ -198,10 +198,14 @@ class DispatchRequestWorkflow:
 
     @workflow.query
     def status(self) -> dict[str, str]:
+        req = self._request
         return {
             "status": self._status,
             "volunteer": self._assigned.id if self._assigned else "",
             "offered": ",".join(self._offered),
+            "node": req.node if req else "",
+            "kind": req.kind if req else "",
+            "detail": req.arg if req else "",
         }
 
     @workflow.run
@@ -211,10 +215,13 @@ class DispatchRequestWorkflow:
         req = self._request
         assert req is not None
         await send_text(req.node, f"Request {code} received, finding help", t)
+        what = req.arg if req.kind == m.NEED else f"{req.kind} {req.arg}".strip()
 
         for v in await rank_volunteers(req.lat, req.lon):
+            if v.node == req.node:
+                continue
             self._offered_to, self._answer = v.node, None
-            offer = f"Request {code}: {req.arg}. Reply Y {code} or N {code}"
+            offer = f"Request {code}: {what}. Reply Y {code} or N {code}"
             if not await send_text(v.node, offer, t):
                 continue
             self._offered.append(v.id)
@@ -234,7 +241,7 @@ class DispatchRequestWorkflow:
             self._status = m.UNASSIGNED
             await send_text(req.node, f"Request {code}: no volunteer available", t)
             roster = await load_roster()
-            await send_text(roster.coordinator_node, f"Request {code} unassigned: {req.arg}", t)
+            await send_text(roster.coordinator_node, f"Request {code} unassigned: {what}", t)
             return m.DispatchResult(code, self._status, None, self._offered)
 
         self._status = m.ASSIGNED

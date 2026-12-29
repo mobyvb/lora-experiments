@@ -1,10 +1,35 @@
 {
   "coordinator_node": "!857853d0",
   "households": [
-    {"id": "h1", "name": "Han Solo", "node": "!02e96640", "lat": 37.7750, "lon": -122.4190},
-    {"id": "h2", "name": "Leia Organa", "node": "!857853d0", "lat": 37.7752, "lon": -122.4185}
+    {
+      "id": "h1",
+      "name": "Han Solo",
+      "node": "!02e96640",
+      "lat": 37.775,
+      "lon": -122.419
+    },
+    {
+      "id": "h2",
+      "name": "Leia Organa",
+      "node": "!857853d0",
+      "lat": 37.7752,
+      "lon": -122.4185
+    }
   ],
   "volunteers": [
-    {"id": "v1", "name": "Leia (volunteer)", "node": "!857853d0", "lat": 37.7751, "lon": -122.4188}
+    {
+      "id": "v1",
+      "name": "Leia (volunteer)",
+      "node": "!857853d0",
+      "lat": 37.7751,
+      "lon": -122.4188
+    },
+    {
+      "id": "v2",
+      "name": "Han (volunteer)",
+      "node": "!02e96640",
+      "lat": 37.7751,
+      "lon": -122.4187
+    }
   ]
 }

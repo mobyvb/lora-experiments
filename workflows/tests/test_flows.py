@@ -141,6 +141,24 @@ async def test_help_outside_a_roll_call_starts_a_request(env):
     assert ok == "no_workflow"  # an OK with no roll-call needs no action
 
 
+async def test_requester_is_never_offered_their_own_request(env):
+    nodes = {
+        **QUIET,
+        "!v1": SimNode(),
+        "!v2": SimNode(responder=volunteer(True, delay=0.5, done_after=0.5)),
+        "!v3": SimNode(),
+    }
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            pid = random.randrange(1 << 16)
+            await r.route("!v1", "HURT", pid, lat=0.0, lon=0.0)
+            await r.client.get_workflow_handle(
+                f"req-{pid & 0xFFFF:04x}", result_type=m.DispatchResult
+            ).result()
+    assert not any("Reply Y" in t for t in r.radio.texts_to("!v1"))  # no offer to the requester
+    assert "HURT" in r.radio.texts_to("!v2")[0]
+
+
 async def test_worker_restart_mid_rollcall(env):
     nodes = {
         **QUIET,

@@ -55,7 +55,26 @@ TALLY = {
     "ESCALATED": (m.NO_ANSWER, "Volunteer asked to check"),
 }
 
+REQUEST_LINES = {
+    m.PENDING: "Finding a volunteer",
+    m.UNASSIGNED: "No volunteer found",
+    m.ASSIGNED: "Volunteer on the way",
+    m.STALE: "Volunteer on the way",
+}
+
 log = logging.getLogger(__name__)
+
+
+def apply_requests(snap: m.Snapshot) -> None:
+    """Show open help requests on the requester's card, whatever the roll-call says."""
+    for r in snap.requests:
+        status = snap.statuses.get(r.node or "")
+        line = REQUEST_LINES.get(r.status)
+        if status is None or line is None:
+            continue
+        if status.state != m.HURT:
+            status.state = m.HURT if r.kind == m.HURT else m.HELP
+        status.help = f"{line}: {r.detail}" if r.detail else line
 
 
 class TemporalBackend:
@@ -95,6 +114,7 @@ class TemporalBackend:
         )
         await self._add_roll_call(snap, roster)
         await self._add_requests(snap)
+        apply_requests(snap)
         return snap
 
     async def _add_roll_call(self, snap: m.Snapshot, roster: list[m.Household]) -> None:
@@ -152,6 +172,9 @@ class TemporalBackend:
             log.warning("status query for %s failed", run.id, exc_info=True)
             return request
         request.volunteer = result.get("volunteer") or None
+        request.node = result.get("node") or None
+        request.kind = result.get("kind") or None
+        request.detail = result.get("detail") or ""
         # A terminated or failed run still answers with its last status.
         if run.status in (WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.COMPLETED):
             request.status = result.get("status", m.UNKNOWN)

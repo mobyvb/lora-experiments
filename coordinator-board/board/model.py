@@ -70,6 +70,9 @@ class HelpRequest:
     status: str
     volunteer: str | None
     started_at: datetime
+    node: str | None = None
+    kind: str | None = None
+    detail: str = ""
 
 
 @dataclass

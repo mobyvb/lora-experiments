@@ -80,3 +80,17 @@ def test_reset_restores_the_starting_state(client):
     assert client.post("/api/reset").json() == {"message": "Board reset."}
     tiles = client.get("/api/board").json()["tiles"]
     assert not any(t["visited"] for t in tiles)
+
+
+def test_open_request_shows_on_the_requesters_card():
+    from board.temporal_backend import apply_requests
+
+    now = datetime.now(timezone.utc)
+    snap = m.Snapshot(statuses={"!h1": m.HouseholdStatus("!h1", m.OK), "!h2": m.HouseholdStatus("!h2")})
+    snap.requests = [
+        m.HelpRequest("a", m.PENDING, None, now, node="!h1", kind="HELP", detail="water"),
+        m.HelpRequest("b", m.COMPLETED, "v1", now, node="!h2", kind="HURT"),
+    ]
+    apply_requests(snap)
+    assert (snap.statuses["!h1"].state, snap.statuses["!h1"].help) == (m.HELP, "Finding a volunteer: water")
+    assert snap.statuses["!h2"].state == m.NONE
