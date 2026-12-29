@@ -2,10 +2,11 @@
 
 Status: run on the author's Beelink (Ubuntu 24.04): `setup.sh`, the four
 services, LAN access to the Temporal UI and coordinator board, the clean-reboot
-test (A), a power pull (B), the no-internet test (C), and the T3 on `/dev/t3-gw1`
+test (A), the no-internet test (C), and the T3 on `/dev/t3-gw1`
 via `--by-serial`, with the bridge receiving radio messages after a restart.
-Not yet recorded: the replug/reboot check of the T3 name (D) and the BIOS
-setting name. Mark each step when you run it and note surprises here.
+The first power pull left the box off until the BIOS option above was set to
+S0; the power-pull test (B) needs re-running with it. Not yet recorded: the
+replug/reboot check of the T3 name (D). Mark each step when you run it and note surprises here.
 
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
@@ -25,9 +26,10 @@ Radios are flashed one at a time (limited USB ports); only the gateway T3
 needs to be plugged into the mini PC/laptop after flashing.
 
 ## 1. BIOS (mini PC, press Del/F7 at boot)
-- Find the **AC power loss / Restore on AC power** setting (usually under
-  Chipset or Power) and set it to **Power On / Last State**. Without this a
-  power pull leaves the box off.
+- Find the AC power loss setting and set it to power on. On the Beelink's AMI
+  BIOS (vendor ADLNV105) it is **State After G3**: set it to **S0 State**. The
+  factory value left the box off after a power pull. (If you can't find it,
+  look under Chipset, then PCH-IO Configuration.)
 - Boot order: internal SSD first after install.
 
 ## 2. Install
@@ -165,7 +167,6 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 | Item | Note |
 |---|---|
 | T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`); same IDs on macOS and Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
-| BIOS setting | Name and location of "restore on AC power loss" on the Beelink not confirmed. |
 | `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
 | Second-gateway failover | Not implemented. `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
 
