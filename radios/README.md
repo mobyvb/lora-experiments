@@ -1,8 +1,9 @@
 # Radios
 
 Flash the T3s and Cardputers, put them on one private channel, and test messaging
-and range. One T3 and one Cardputer have been flashed and tested, and `packet_logger.py` is
-verified on real packets. `plot_map.py` has only been tried on a sample CSV. Inventory:
+and range. Two T3s and two Cardputers are flashed and on one channel, `packet_logger.py` is
+verified on real packets, and a gateway-only walk test is done. `plot_map.py` still needs a
+walk with working positions. Inventory:
 [docs/hardware.md](../docs/hardware.md).
 
 ## Setup (laptop)
@@ -136,8 +137,14 @@ One person, fixed nodes left in place, walking with a GPS Cardputer.
 
 ```bash
 meshtastic --set position.gps_mode ENABLED
+meshtastic --set position.position_broadcast_smart_enabled false
 meshtastic --set position.position_broadcast_secs 30
+meshtastic --set position.gps_update_interval 30
+meshtastic --ch-index 0 --ch-set module_settings.position_precision 32
 ```
+
+The last line matters: a private channel defaults to position precision 13, which
+blurs every broadcast to one cell of about a kilometre, so the map shows one dot.
 
 Verify the key names with `meshtastic --get position` on your firmware;
 smart-position options may suppress broadcasts while stationary. Wait for a GPS
@@ -198,5 +205,8 @@ Caveats:
 | T3 frequency variants | first T3 is the combined 868/915 board; runs as region US |
 | Cardputer to Cardputer messaging | works (cp-1, cp-2) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
-| Max range, gateway only | not yet measured |
+| Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were about 1 to 2 blocks in one direction and a low-lying field in another. All links direct (0 hops). Edge links were intermittent between walks. |
 | Max range, with relay | not yet measured |
+| Range limit | Looks set by the gateway end (ground-level clutter) more than the walker's elevation; a hill did not help. Unconfirmed until a relay at a high spot is tried. A car run is unnecessary: signal was lost on foot. |
+| Position packets | Single-shot, so mostly lost near the edge; texts still arrive (retried) but carry a stale position. Use a phone location track by timestamp for true distances. |
+| Interference | None evident near an electrical substation: noise floor estimate (`rssi - snr`) about -115 to -122 dBm at the far stops. A few early readings were higher. |
