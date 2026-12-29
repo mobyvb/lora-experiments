@@ -18,7 +18,7 @@
 | Status | Assumption |
 |---|---|
 | Assumed, open | US region, 915 MHz (T3 variants unchecked) |
-| Assumed, open | Cardputers are the ADV variant |
+| Confirmed | Cardputers are mixed: one original build, one ADV ([inventory](../radios/README.md#inventory)) |
 | Assumed, open | T3 USB id is `10c4:ea60` |
 
 ## Open

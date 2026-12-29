@@ -10,7 +10,7 @@ damage it.
 | Device | Qty | Details | Role |
 |---|---|---|---|
 | LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, 868 or 915 variant (unchecked), screen, no battery fitted, USB | Gateway radio; fixed relay/household; Help Box radio, second gateway or spare |
-| M5Stack Cardputer-ADV Mesh Kit | 2-3 | ESP32-S3, Cap LoRa-1262 (SX1262), GPS, keyboard, speaker, battery. Meshtastic preinstalled on one. ADV variant per M5Stack docs, unconfirmed | Handhelds: resident, volunteer, coordinator |
+| M5Stack Cardputer Mesh Kit | 2-3 | ESP32-S3, Cap LoRa-1262 (SX1262), GPS, keyboard, speaker, battery. Mixed: cp-1 runs the original Cardputer build, cp-2 is an ADV (see [radios/README.md](../radios/README.md#inventory)) | Handhelds: resident, volunteer, coordinator |
 | Beelink Mini S PC | 1 | Ubuntu 24.04 LTS installed | Primary gateway machine |
 | Personal Ubuntu laptop | 1 | | Optional second gateway |
 | Work Mac laptop | 1 | Sleeps and roams | Development only |
