@@ -5,9 +5,10 @@ real [radio bridge](../bridge/README.md) in production.
 
 | Workflow | What it does |
 |---|---|
-| `RollCallWorkflow` | Starts one child per household, keeps the live tally, texts the coordinator a summary |
-| `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings), then texts the nearest reachable volunteer; HELP/HURT also escalate |
-| `DispatchRequestWorkflow` | Offers a `NEED` request to volunteers nearest first; accept waits for DONE; no taker texts the coordinator |
+| `RollCallWorkflow` | Starts one child per household, keeps the live tally and a per-node `households` query, texts the coordinator a summary. `drill: true` sends `RCD`, records answers and pages nobody |
+| `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings). A silent household, HELP or HURT starts a `DispatchRequestWorkflow` (`req-<code>`) that outlives the roll-call |
+| `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; accept waits for DONE; no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
+| `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes silent over 6 h or under 30% battery. Continues as new |
 
 ## Run
 
@@ -28,14 +29,22 @@ Web UI: http://localhost:8233. Send a reply by hand:
 
 Tests (they spawn their own dev server): `.venv/bin/python -m pytest -q`.
 
-`meshflows/roster.json` is sample data. Keep real rosters out of git.
+## Roster
+
+One CSV keyed by node ID, shared with the board (`/opt/mesh/roster.csv`):
+`node,role,device,household,address,people,notes,lat,lon`. Roles are `household`,
+`volunteer`, `coordinator` and `technical`; a node may hold several, joined with `;`.
+`device` is `box` or `cardputer`: boxes get the short `RC <id>` line, Cardputers
+get readable text. The activities re-read the file when it changes. A `.json`
+roster is still accepted. `meshflows/roster.csv` is sample data; keep real rosters
+out of git.
 
 ## Production worker
 
 `python -m meshflows.workflow_worker` (launcher [bin/workflow-worker](bin/workflow-worker),
 installed as `/opt/mesh/bin/workflow-worker`) runs only the workflow worker. It reads
 `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`
-and `ROSTER_PATH` (JSON, default is the sample roster). Workflows started without an
+and `ROSTER_PATH` (CSV, default is the sample roster). Workflows started without an
 explicit `Tuning` send on `radio-gw1`, so `RADIO_TASK_QUEUE` must stay at that
 default until the starters pass a queue.
 
@@ -55,6 +64,10 @@ Implemented by [bridge/](../bridge/README.md); it replaces `meshflows/simulator.
 - Roll-call replies signal the fixed ID `rollcall-active`.
 - `NEED` signal-with-starts `req-<4 hex of packet ID>` and rejects duplicates.
 - Workflows also dedupe by packet ID.
+- `OK`, `HELP` and `HURT` are also recorded as the node's last press in `BoxHealthWorkflow`
+  (signal-with-start on `box-health`); an `OK` outside a roll-call only does that.
+  `BOOT` and any other packet heard are recorded there too, at most once per node per
+  10 minutes unless the packet carries a battery level.
 
 The Help Box needs more from the bridge and workflows than this:
 [protocol](../docs/protocol.md).

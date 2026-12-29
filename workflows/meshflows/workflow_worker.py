@@ -11,8 +11,8 @@ from temporalio.worker import Worker
 from meshflows import config
 from meshflows import models as m
 from meshflows.activities import MeshActivities
-from meshflows.worker import ROSTER_PATH, load_roster
-from meshflows.workflows import DispatchRequestWorkflow, HouseholdCheckWorkflow, RollCallWorkflow
+from meshflows.worker import ROSTER_PATH
+from meshflows.workflows import WORKFLOWS
 
 log = logging.getLogger("workflow-worker")
 
@@ -26,13 +26,13 @@ async def main() -> None:
             m.RADIO_QUEUE,
         )
     roster_path = Path(os.environ.get("ROSTER_PATH", ROSTER_PATH))
-    acts = MeshActivities(load_roster(roster_path))
+    acts = MeshActivities(roster_path)
     client = await config.connect()
     with ThreadPoolExecutor(max_workers=4) as pool:
         worker = Worker(
             client,
             task_queue=config.workflow_queue(),
-            workflows=[RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow],
+            workflows=WORKFLOWS,
             activities=[acts.load_roster, acts.rank_volunteers],
             activity_executor=pool,
         )

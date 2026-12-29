@@ -7,8 +7,13 @@ RADIO_QUEUE = "radio-gw1"
 ROLLCALL_ID = "rollcall-active"
 
 OK, HELP, HURT, NEED, YES, NO, DONE = "OK", "HELP", "HURT", "NEED", "Y", "N", "DONE"
+BOOT = "BOOT"
+SILENT = "SILENT"  # request kind for a household that never answered a roll-call
+BOX, CARDPUTER = "box", "cardputer"
+BOX_HEALTH_ID = "box-health"
 
 ESCALATED = "ESCALATED"
+NO_ANSWER = "NO_ANSWER"  # silent household in a drill; nobody is paged
 PENDING = "PENDING"
 ASSIGNED = "ASSIGNED"
 UNASSIGNED = "UNASSIGNED"
@@ -23,6 +28,7 @@ class Household:
     node: str
     lat: float
     lon: float
+    device: str = CARDPUTER
 
 
 @dataclass
@@ -39,6 +45,7 @@ class Roster:
     coordinator_node: str
     households: list[Household]
     volunteers: list[Volunteer]
+    technical_node: str = ""
 
 
 @dataclass
@@ -72,12 +79,15 @@ class Msg:
 class RollCallInput:
     roll_call_id: str
     tuning: Tuning = field(default_factory=Tuning)
+    drill: bool = False
 
 
 @dataclass
 class HouseholdInput:
     household: Household
     tuning: Tuning = field(default_factory=Tuning)
+    roll_call_id: str = ""
+    drill: bool = False
 
 
 @dataclass
@@ -85,7 +95,7 @@ class HouseholdResult:
     household_id: str
     status: str
     pings: int
-    escalated_to: str | None = None
+    request: str = ""  # code of the DispatchRequestWorkflow this household started
     detail: str = ""
 
 
@@ -99,6 +109,8 @@ class RollCallResult:
 class DispatchInput:
     code: str
     tuning: Tuning = field(default_factory=Tuning)
+    what: str = ""  # overrides the need text in offers
+    notify_requester: bool = True
 
 
 @dataclass
@@ -120,3 +132,31 @@ def new_roll_call_id(now: float | None = None) -> str:
         n, r = divmod(n, 36)
         out = _BASE36[r] + out
     return out or "0"
+
+
+@dataclass
+class BoxHealthInput:
+    tuning: Tuning = field(default_factory=Tuning)
+    sweep_interval: float = 86400
+    silent_after: float = 6 * 3600
+    battery_below: int = 30
+    next_sweep_at: float = 0  # epoch seconds; 0 schedules one sweep_interval ahead
+    boxes: dict[str, dict] = field(default_factory=dict)
+
+
+@dataclass
+class Heard:
+    """Any packet seen from a node; battery is a percentage when the packet carried one."""
+
+    node: str
+    at: float
+    battery: int | None = None
+    boot: bool = False
+
+
+@dataclass
+class Press:
+    node: str
+    code: str
+    packet_id: int
+    at: float

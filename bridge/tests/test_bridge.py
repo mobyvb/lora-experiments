@@ -72,6 +72,25 @@ async def test_implicit_ack_alone_fails_unless_accepted():
                 await send(bridge)
 
 
+@pytest.fixture(autouse=True)
+def heard(monkeypatch):
+    calls = []
+
+    async def fake_heard(client, node, **kw):
+        calls.append((node, kw.get("battery")))
+
+    monkeypatch.setattr("meshbridge.bridge.record_heard", fake_heard)
+    return calls
+
+
+def telemetry(node, level, packet_id=1):
+    return {
+        "id": packet_id, "from": 0xA1, "fromId": node,
+        "decoded": {"portnum": "TELEMETRY_APP",
+                    "telemetry": {"deviceMetrics": {"batteryLevel": level}}},
+    }
+
+
 @pytest.fixture
 def routed(monkeypatch):
     calls = []
@@ -139,3 +158,21 @@ async def test_on_receive_schedules_on_the_loop(routed):
     await asyncio.to_thread(bridge.on_receive, text_packet("!a1", "OK", 3), iface)
     await asyncio.sleep(0.1)
     assert [c[1] for c in routed] == ["OK"]
+
+
+async def test_heard_is_throttled_but_battery_reports_pass(heard):
+    now = [0.0]
+    iface, bridge = make(None, clock=lambda: now[0])
+    await bridge.handle_packet(text_packet("!a1", "chat", 1))
+    await bridge.handle_packet(text_packet("!a1", "chat", 2))  # inside the interval
+    await bridge.handle_packet(telemetry("!a1", 41))  # carries a battery level
+    await bridge.handle_packet(telemetry("!a1", 101))  # 101 means externally powered
+    now[0] = 601
+    await bridge.handle_packet(text_packet("!a1", "chat", 3))
+    assert heard == [("!a1", None), ("!a1", 41), ("!a1", None)]
+
+
+async def test_own_packets_are_not_heard(heard):
+    iface, bridge = make(None)
+    await bridge.handle_packet(text_packet("!me", "chat", 1, num=LOCAL_NUM))
+    assert heard == []

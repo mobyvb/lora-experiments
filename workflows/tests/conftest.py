@@ -11,16 +11,20 @@ from meshflows import models as m
 from meshflows.activities import MeshActivities
 from meshflows.router import route_inbound
 from meshflows.simulator import SimNode, SimRadio, radio_worker
-from meshflows.workflows import DispatchRequestWorkflow, HouseholdCheckWorkflow, RollCallWorkflow
+from meshflows.workflows import WORKFLOWS, RollCallWorkflow
 
 ROSTER = m.Roster(
     "!coord",
-    [m.Household("h1", "One", "!h1", 0.0, 0.0), m.Household("h2", "Two", "!h2", 0.0, 0.0)],
+    [
+        m.Household("h1", "One", "!h1", 0.0, 0.0, m.BOX),
+        m.Household("h2", "Two", "!h2", 0.0, 0.0),
+    ],
     [
         m.Volunteer("v1", "Ana", "!v1", 0.001, 0.0),
         m.Volunteer("v2", "Ben", "!v2", 0.010, 0.0),
         m.Volunteer("v3", "Cy", "!v3", 0.100, 0.0),
     ],
+    "!tech",
 )
 
 
@@ -40,6 +44,8 @@ class Rig:
         uid = uuid.uuid4().hex[:8]
         self.mesh_queue = f"mesh-{uid}"
         self.rollcall_id = f"rollcall-{uid}"
+        self.rc_id = uid[:6]
+        self.health_id = f"box-health-{uid}"
         self.tuning = tuning
         self.tuning.radio_queue = f"radio-{uid}"
         self.radio = SimRadio(
@@ -50,6 +56,7 @@ class Rig:
                 tuning=tuning,
                 mesh_queue=self.mesh_queue,
                 rollcall_id=self.rollcall_id,
+                health_id=self.health_id,
             ),
         )
 
@@ -58,7 +65,7 @@ class Rig:
         return Worker(
             self.client,
             task_queue=self.mesh_queue,
-            workflows=[RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow],
+            workflows=WORKFLOWS,
             activities=[acts.load_roster, acts.rank_volunteers],
             activity_executor=_pool,
         )
@@ -66,13 +73,14 @@ class Rig:
     async def route(self, node, text, packet_id, **kw):
         return await route_inbound(
             self.client, node, text, packet_id,
-            tuning=self.tuning, mesh_queue=self.mesh_queue, rollcall_id=self.rollcall_id, **kw,
+            tuning=self.tuning, mesh_queue=self.mesh_queue, rollcall_id=self.rollcall_id,
+            health_id=self.health_id, **kw,
         )
 
-    async def start_rollcall(self):
+    async def start_rollcall(self, drill: bool = False):
         return await self.client.start_workflow(
             RollCallWorkflow.run,
-            m.RollCallInput("rc", self.tuning),
+            m.RollCallInput(self.rc_id, self.tuning, drill),
             id=self.rollcall_id,
             task_queue=self.mesh_queue,
         )

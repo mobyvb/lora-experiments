@@ -6,9 +6,11 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
 from meshflows import models as m
+from meshflows.health import record_heard, record_press
 from meshflows.workflows import DispatchRequestWorkflow, RollCallWorkflow
 
-_KINDS = {m.OK, m.HELP, m.HURT, m.NEED, m.YES, m.NO, m.DONE}
+_KINDS = {m.OK, m.HELP, m.HURT, m.NEED, m.YES, m.NO, m.DONE, m.BOOT}
+_PRESSES = {m.OK, m.HELP, m.HURT}
 
 
 def parse(text: str) -> tuple[str, str] | None:
@@ -33,13 +35,20 @@ async def route_inbound(
     tuning: m.Tuning | None = None,
     mesh_queue: str = m.MESH_QUEUE,
     rollcall_id: str = m.ROLLCALL_ID,
+    health_id: str = m.BOX_HEALTH_ID,
 ) -> str:
-    """Returns what happened: signaled, started, duplicate, ignored or no_workflow."""
+    """Returns what happened: signaled, started, duplicate, recorded, ignored or no_workflow."""
     parsed = parse(text)
     if parsed is None:
         return "ignored"
     kind, arg = parsed
     msg = m.Msg(node, packet_id, kind, arg, lat, lon)
+    health = dict(tuning=tuning, mesh_queue=mesh_queue, health_id=health_id)
+    if kind == m.BOOT:
+        await record_heard(client, node, boot=True, **health)
+        return "recorded"
+    if kind in _PRESSES:
+        await record_press(client, node, kind, packet_id, **health)
 
     try:
         if kind in (m.OK, m.HELP, m.HURT):
@@ -48,7 +57,9 @@ async def route_inbound(
                 return "signaled"
             except RPCError as e:
                 no_roll_call = e.status in (RPCStatusCode.NOT_FOUND, RPCStatusCode.FAILED_PRECONDITION)
-                if kind == m.OK or not no_roll_call:
+                if kind == m.OK and no_roll_call:
+                    return "recorded"
+                if not no_roll_call:
                     raise
             # Outside a roll-call, HELP and HURT are handled as a help request.
             kind = m.NEED

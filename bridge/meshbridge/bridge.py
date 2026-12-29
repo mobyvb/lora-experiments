@@ -11,6 +11,7 @@ from temporalio.client import Client
 from temporalio.exceptions import ApplicationError
 
 from meshflows import models as m
+from meshflows.health import record_heard
 from meshflows.router import route_inbound
 
 log = logging.getLogger("bridge")
@@ -46,6 +47,8 @@ class RadioBridge:
         mesh_queue: str = m.MESH_QUEUE,
         ack_timeout: float = 25.0,
         accept_implicit_ack: bool = False,
+        heard_interval: float = 600.0,
+        clock=time.monotonic,
     ):
         self.iface = iface
         self.client = client
@@ -55,6 +58,9 @@ class RadioBridge:
         self.accept_implicit_ack = accept_implicit_ack
         self.loop: asyncio.AbstractEventLoop | None = None
         self.dedupe = Deduper()
+        self.heard_interval = heard_interval
+        self._clock = clock
+        self._heard_at: dict[str, float] = {}
         self._positions: dict[int, tuple[float, float]] = {}
 
     # Outbound
@@ -122,6 +128,8 @@ class RadioBridge:
         decoded = packet.get("decoded", {})
         port = decoded.get("portnum")
         num = packet.get("from")
+        if packet.get("fromId") and num != self._local_num():
+            await self._heard(packet["fromId"], decoded)
         if port == "POSITION_APP":
             pos = decoded.get("position", {})
             if "latitude" in pos and "longitude" in pos:
@@ -144,6 +152,18 @@ class RadioBridge:
         self.dedupe.add(key)
         log.info("inbound %s %r -> %s", node, text, outcome)
         return outcome
+
+    async def _heard(self, node: str, decoded: dict) -> None:
+        """Tells BoxHealthWorkflow a node was heard: once per interval, or when it reports a battery."""
+        level = decoded.get("telemetry", {}).get("deviceMetrics", {}).get("batteryLevel")
+        battery = level if isinstance(level, int) and 0 <= level <= 100 else None
+        now = self._clock()
+        if battery is None and now - self._heard_at.get(node, float("-inf")) < self.heard_interval:
+            return
+        self._heard_at[node] = now
+        await record_heard(
+            self.client, node, battery=battery, tuning=self.tuning, mesh_queue=self.mesh_queue
+        )
 
     def _position(self, node: str, num: int | None) -> tuple[float | None, float | None]:
         if num in self._positions:

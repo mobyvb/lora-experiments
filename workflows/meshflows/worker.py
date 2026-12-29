@@ -1,7 +1,6 @@
 """Runs the mesh-workflows worker and the simulated radio-gw1 worker in one process."""
 
 import asyncio
-import json
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -15,20 +14,11 @@ from meshflows import models as m
 from meshflows.activities import MeshActivities
 from meshflows.router import route_inbound
 from meshflows.simulator import SimNode, SimRadio, radio_worker, replies, volunteer
-from meshflows.workflows import DispatchRequestWorkflow, HouseholdCheckWorkflow, RollCallWorkflow
+from meshflows.workflows import WORKFLOWS
 
-ROSTER_PATH = Path(__file__).with_name("roster.json")
+ROSTER_PATH = Path(__file__).with_name("roster.csv")
 
 DEMO_TUNING = m.Tuning(reply_timeout=12, offer_timeout=10, send_initial_backoff=1)
-
-
-def load_roster(path: Path = ROSTER_PATH) -> m.Roster:
-    raw = json.loads(path.read_text())
-    return m.Roster(
-        raw["coordinator_node"],
-        [m.Household(**h) for h in raw["households"]],
-        [m.Volunteer(**v) for v in raw["volunteers"]],
-    )
 
 
 def demo_nodes() -> dict[str, SimNode]:
@@ -41,6 +31,7 @@ def demo_nodes() -> dict[str, SimNode]:
         "!v2": SimNode(responder=volunteer(True, delay=2, done_after=8)),
         "!v3": SimNode(responder=volunteer(True, delay=2)),
         "!coord": SimNode(),
+        "!tech": SimNode(),
         "!res1": SimNode(),
     }
 
@@ -48,7 +39,7 @@ def demo_nodes() -> dict[str, SimNode]:
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     client = await Client.connect(os.environ.get("TEMPORAL_ADDRESS", "localhost:7233"))
-    acts = MeshActivities(load_roster())
+    acts = MeshActivities(ROSTER_PATH)
     radio = SimRadio(
         demo_nodes(), partial(route_inbound, client, tuning=DEMO_TUNING)
     )
@@ -56,7 +47,7 @@ async def main() -> None:
         mesh = Worker(
             client,
             task_queue=m.MESH_QUEUE,
-            workflows=[RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow],
+            workflows=WORKFLOWS,
             activities=[acts.load_roster, acts.rank_volunteers],
             activity_executor=pool,
         )

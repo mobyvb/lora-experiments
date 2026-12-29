@@ -14,7 +14,7 @@ from meshbridge.bridge import RadioBridge
 from meshbridge.fake import FakeInterface, text_packet
 from meshflows import models as m
 from meshflows.activities import MeshActivities
-from meshflows.workflows import DispatchRequestWorkflow, HouseholdCheckWorkflow, RollCallWorkflow
+from meshflows.workflows import WORKFLOWS
 
 ROSTER = m.Roster(
     "!coord",
@@ -43,7 +43,7 @@ async def test_dispatch_through_bridge():
         with ThreadPoolExecutor(max_workers=2) as pool:
             async with Worker(
                 env.client, task_queue=f"mesh-{uid}",
-                workflows=[RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow],
+                workflows=WORKFLOWS,
                 activities=[acts.load_roster, acts.rank_volunteers], activity_executor=pool,
             ), Worker(
                 env.client, task_queue=tuning.radio_queue,

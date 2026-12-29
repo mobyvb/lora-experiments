@@ -1,9 +1,11 @@
 import asyncio
+import zlib
 from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError
+from temporalio.exceptions import ActivityError, ChildWorkflowError
+from temporalio.workflow import ParentClosePolicy
 
 with workflow.unsafe.imports_passed_through():
     from meshflows import models as m
@@ -46,6 +48,18 @@ async def load_roster() -> m.Roster:
     )
 
 
+def ping_text(h: m.Household, roll_call_id: str, drill: bool) -> str:
+    """Boxes get the short RC line; Cardputers get readable text."""
+    if h.device == m.BOX:
+        return f"{'RCD' if drill else 'RC'} {roll_call_id}"
+    lead = "Drill roll call" if drill else "Roll call"
+    return f"{lead}: reply OK, HELP <need> or HURT"
+
+
+def roll_call_request_code(roll_call_id: str, node: str) -> str:
+    return f"{zlib.crc32(f'{roll_call_id}{node}'.encode()) & 0xFFFF:04x}"
+
+
 @workflow.defn
 class HouseholdCheckWorkflow:
     def __init__(self) -> None:
@@ -71,7 +85,7 @@ class HouseholdCheckWorkflow:
         pings = 0
         while self._reply is None and pings < t.max_pings:
             pings += 1
-            if not await send_text(h.node, "Roll call: reply OK, HELP <need> or HURT", t):
+            if not await send_text(h.node, ping_text(h, inp.roll_call_id, inp.drill), t):
                 continue
             try:
                 await workflow.wait_condition(
@@ -81,23 +95,39 @@ class HouseholdCheckWorkflow:
             except asyncio.TimeoutError:
                 pass
 
-        if self._reply is not None and self._reply.kind == m.OK:
+        reply = self._reply
+        detail = reply.arg if reply is not None else ""
+        if reply is not None and reply.kind == m.OK:
             self._status = m.OK
             return m.HouseholdResult(h.id, m.OK, pings)
+        if inp.drill:
+            self._status = reply.kind if reply is not None else m.NO_ANSWER
+            return m.HouseholdResult(h.id, self._status, pings, detail=detail)
 
-        if self._reply is None:
-            self._status = m.ESCALATED
-            text = f"Welfare check: {h.name} did not answer roll call"
-        else:
-            self._status = self._reply.kind
-            text = f"{h.name} reports {self._reply.kind} {self._reply.arg}".strip()
-        volunteer = None
-        for v in await rank_volunteers(h.lat, h.lon):
-            if await send_text(v.node, text, t):
-                volunteer = v.id
-                break
-        detail = self._reply.arg if self._reply is not None else ""
-        return m.HouseholdResult(h.id, self._status, pings, volunteer, detail)
+        self._status = reply.kind if reply is not None else m.ESCALATED
+        request = await self._hand_off(inp, reply)
+        return m.HouseholdResult(h.id, self._status, pings, request, detail)
+
+    async def _hand_off(self, inp: m.HouseholdInput, reply: m.Msg | None) -> str:
+        """Starts a DispatchRequestWorkflow that outlives the roll-call."""
+        h = inp.household
+        code = roll_call_request_code(inp.roll_call_id, h.node)
+        silent = reply is None
+        kind, arg = (m.SILENT, "") if reply is None else (reply.kind, reply.arg)
+        what = f"{h.name}: " + ("no answer to roll call" if silent else f"{kind} {arg}".strip())
+        pos = (h.lat, h.lon) if (h.lat or h.lon) else (None, None)
+        msg = m.Msg(h.node, 0 if reply is None else reply.packet_id, kind, arg, *pos)
+        try:
+            handle = await workflow.start_child_workflow(
+                DispatchRequestWorkflow.run,
+                m.DispatchInput(code, inp.tuning, what, notify_requester=not silent),
+                id=f"req-{code}",
+                parent_close_policy=ParentClosePolicy.ABANDON,
+            )
+            await handle.signal(DispatchRequestWorkflow.requested, msg)
+        except ChildWorkflowError:
+            workflow.logger.warning("request %s was already started", code)
+        return code
 
 
 @workflow.defn
@@ -108,6 +138,9 @@ class RollCallWorkflow:
         self._seen: set[int] = set()
         self._tally: dict[str, str] = {}
         self._details: dict[str, str] = {}
+        self._households: list[m.Household] = []
+        self._last_press: dict[str, dict[str, str]] = {}
+        self._requests: dict[str, str] = {}
 
     @workflow.signal
     async def reply(self, msg: m.Msg) -> None:
@@ -115,6 +148,7 @@ class RollCallWorkflow:
         if msg.packet_id in self._seen:
             return
         self._seen.add(msg.packet_id)
+        self._last_press[msg.node] = {"code": msg.kind, "at": workflow.now().isoformat()}
         await workflow.wait_condition(lambda: self._started)
         child = self._children.get(msg.node)
         if child is None:
@@ -134,14 +168,28 @@ class RollCallWorkflow:
         """Free text that came with each household's HELP or HURT reply."""
         return self._details
 
+    @workflow.query
+    def households(self) -> dict[str, dict[str, str]]:
+        """Per node: status, last press (code and ISO time) and the dispatch request code."""
+        return {
+            h.node: {
+                "status": self._tally.get(h.id, m.PENDING),
+                "last_press_code": self._last_press.get(h.node, {}).get("code", ""),
+                "last_press_at": self._last_press.get(h.node, {}).get("at", ""),
+                "request": self._requests.get(h.node, ""),
+            }
+            for h in self._households
+        }
+
     @workflow.run
     async def run(self, inp: m.RollCallInput) -> m.RollCallResult:
         roster = await load_roster()
+        self._households = roster.households
         for h in roster.households:
             self._tally[h.id] = m.PENDING
             self._children[h.node] = await workflow.start_child_workflow(
                 HouseholdCheckWorkflow.run,
-                m.HouseholdInput(h, inp.tuning),
+                m.HouseholdInput(h, inp.tuning, inp.roll_call_id, inp.drill),
                 id=f"{inp.roll_call_id}-{h.id}",
             )
         self._started = True
@@ -151,6 +199,8 @@ class RollCallWorkflow:
             self._tally[h.id] = res.status
             if res.detail:
                 self._details[h.id] = res.detail
+            if res.request:
+                self._requests[h.node] = res.request
 
         await asyncio.gather(*(finish(h) for h in roster.households))
 
@@ -158,7 +208,8 @@ class RollCallWorkflow:
         for status in self._tally.values():
             counts[status] = counts.get(status, 0) + 1
         summary = ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
-        await send_text(roster.coordinator_node, f"Roll call done: {summary}", inp.tuning)
+        lead = "Drill done" if inp.drill else "Roll call done"
+        await send_text(roster.coordinator_node, f"{lead}: {summary}", inp.tuning)
         await workflow.wait_condition(workflow.all_handlers_finished)
         return m.RollCallResult(inp.roll_call_id, dict(self._tally))
 
@@ -174,6 +225,8 @@ class DispatchRequestWorkflow:
         self._done: m.Msg | None = None
         self._offered: list[str] = []
         self._status = m.PENDING
+        self._assigned_at = ""
+        self._closed_at = ""
 
     def _first_sight(self, msg: m.Msg) -> bool:
         if msg.packet_id in self._seen:
@@ -206,6 +259,9 @@ class DispatchRequestWorkflow:
             "node": req.node if req else "",
             "kind": req.kind if req else "",
             "detail": req.arg if req else "",
+            "volunteer_name": self._assigned.name if self._assigned else "",
+            "assigned_at": self._assigned_at,
+            "closed_at": self._closed_at,
         }
 
     @workflow.run
@@ -214,8 +270,13 @@ class DispatchRequestWorkflow:
         await workflow.wait_condition(lambda: self._request is not None)
         req = self._request
         assert req is not None
-        await send_text(req.node, f"Request {code} received, finding help", t)
-        what = req.arg if req.kind == m.NEED else f"{req.kind} {req.arg}".strip()
+
+        async def tell_requester(text: str) -> None:
+            if inp.notify_requester:
+                await send_text(req.node, text, t)
+
+        await tell_requester(f"Request {code} received, finding help")
+        what = inp.what or (req.arg if req.kind == m.NEED else f"{req.kind} {req.arg}".strip())
 
         for v in await rank_volunteers(req.lat, req.lon):
             if v.node == req.node:
@@ -239,21 +300,103 @@ class DispatchRequestWorkflow:
 
         if self._assigned is None:
             self._status = m.UNASSIGNED
-            await send_text(req.node, f"Request {code}: no volunteer available", t)
+            self._closed_at = workflow.now().isoformat()
+            await tell_requester(f"Request {code}: no volunteer available")
             roster = await load_roster()
             await send_text(roster.coordinator_node, f"Request {code} unassigned: {what}", t)
             return m.DispatchResult(code, self._status, None, self._offered)
 
         self._status = m.ASSIGNED
-        await send_text(req.node, f"Request {code}: {self._assigned.name} is on the way", t)
+        self._assigned_at = workflow.now().isoformat()
+        await tell_requester(f"Request {code}: {self._assigned.name} is on the way")
         try:
             await workflow.wait_condition(
                 lambda: self._done is not None,
                 timeout=timedelta(seconds=t.done_timeout),
             )
             self._status = m.COMPLETED
-            await send_text(req.node, f"Request {code} closed", t)
+            self._closed_at = workflow.now().isoformat()
+            await tell_requester(f"Request {code} closed")
         except asyncio.TimeoutError:
             self._status = m.STALE
+            self._closed_at = workflow.now().isoformat()
         await workflow.wait_condition(workflow.all_handlers_finished)
         return m.DispatchResult(code, self._status, self._assigned.id, self._offered)
+
+
+@workflow.defn
+class BoxHealthWorkflow:
+    """One long-running record per node, plus a periodic sweep that texts the technical contact."""
+
+    @workflow.init
+    def __init__(self, inp: m.BoxHealthInput) -> None:
+        self._boxes: dict[str, dict] = dict(inp.boxes)
+
+    def _box(self, node: str) -> dict:
+        return self._boxes.setdefault(node, {})
+
+    @workflow.signal
+    def heard(self, h: m.Heard) -> None:
+        box = self._box(h.node)
+        box["last_heard"] = max(box.get("last_heard", 0), h.at)
+        if h.battery is not None:
+            box["battery"] = h.battery
+        if h.boot:
+            box["last_boot"] = h.at
+
+    @workflow.signal
+    def pressed(self, p: m.Press) -> None:
+        box = self._box(p.node)
+        if box.get("last_packet") == p.packet_id:
+            return
+        box["last_packet"] = p.packet_id
+        box["last_heard"] = max(box.get("last_heard", 0), p.at)
+        box["last_press_code"], box["last_press_at"] = p.code, p.at
+        if p.code in (m.HELP, m.HURT):
+            # Kept apart from the last press so a later OK cannot hide it.
+            box["last_alert_code"], box["last_alert_at"] = p.code, p.at
+
+    @workflow.query
+    def boxes(self) -> dict[str, dict]:
+        return self._boxes
+
+    @workflow.run
+    async def run(self, inp: m.BoxHealthInput) -> None:
+        next_sweep = inp.next_sweep_at or workflow.now().timestamp() + inp.sweep_interval
+        wait = max(next_sweep - workflow.now().timestamp(), 1)
+        try:
+            await workflow.wait_condition(
+                lambda: workflow.info().is_continue_as_new_suggested(),
+                timeout=timedelta(seconds=wait),
+            )
+        except asyncio.TimeoutError:
+            await self._sweep(inp)
+            next_sweep += inp.sweep_interval
+        await workflow.wait_condition(workflow.all_handlers_finished)
+        inp.boxes, inp.next_sweep_at = self._boxes, next_sweep
+        workflow.continue_as_new(inp)
+
+    async def _sweep(self, inp: m.BoxHealthInput) -> None:
+        roster = await load_roster()
+        if not roster.technical_node:
+            return
+        now = workflow.now().timestamp()
+        problems = []
+        for h in roster.households:
+            if h.device != m.BOX:
+                continue
+            box = self._boxes.get(h.node, {})
+            heard = box.get("last_heard")
+            if heard is None:
+                problems.append(f"{h.name} never heard")
+            elif now - heard > inp.silent_after:
+                problems.append(f"{h.name} silent {int((now - heard) // 3600)}h")
+            battery = box.get("battery")
+            if battery is not None and battery < inp.battery_below:
+                problems.append(f"{h.name} battery {battery}%")
+        if problems:
+            text = "Box check: " + "; ".join(problems)
+            await send_text(roster.technical_node, text[:200], inp.tuning)
+
+
+WORKFLOWS = [RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow, BoxHealthWorkflow]

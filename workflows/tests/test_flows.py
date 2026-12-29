@@ -3,7 +3,8 @@ import random
 
 from meshflows import models as m
 from meshflows.simulator import SimNode, replies, volunteer
-from meshflows.workflows import DispatchRequestWorkflow, RollCallWorkflow
+from meshflows.health import record_heard
+from meshflows.workflows import BoxHealthWorkflow, DispatchRequestWorkflow, RollCallWorkflow
 
 from conftest import rig
 
@@ -19,6 +20,15 @@ async def run_dispatch(r, packet_id=None, **kw):
         f"req-{packet_id & 0xFFFF:04x}", result_type=m.DispatchResult
     )
     return outcome, handle
+
+
+def result_code(r):
+    return m_code(r.rc_id, "!h2")
+
+
+def m_code(rc, node):
+    from meshflows.workflows import roll_call_request_code
+    return roll_call_request_code(rc, node)
 
 
 async def test_lost_ping_is_retried(env):
@@ -61,9 +71,8 @@ async def test_silent_household_escalates_to_nearest_volunteer(env):
         async with r.mesh_worker():
             result = await (await r.start_rollcall()).result()
     assert result.statuses == {"h1": m.OK, "h2": m.ESCALATED}
-    assert len(r.radio.texts_to("!h2")) == 2
-    assert r.radio.texts_to("!v1") == ["Welfare check: Two did not answer roll call"]
-    assert r.radio.texts_to("!v2") == []
+    assert len(r.radio.texts_to("!h2")) == 2  # pings only; a silent node hears nothing else
+    assert r.radio.texts_to("!v1")[0].endswith("Two: no answer to roll call. Reply Y %s or N %s" % ((result_code(r),) * 2))
 
 
 async def test_offer_timeout_reassigns(env):
@@ -138,7 +147,7 @@ async def test_help_outside_a_roll_call_starts_a_request(env):
     assert outcome == "started"
     assert "HELP water" in r.radio.texts_to("!v1")[0]
     assert result.status == m.COMPLETED
-    assert ok == "no_workflow"  # an OK with no roll-call needs no action
+    assert ok == "recorded"  # an OK with no roll-call only updates box health
 
 
 async def test_requester_is_never_offered_their_own_request(env):
@@ -182,3 +191,99 @@ def test_roll_call_id_fits_the_help_box_limit():
     rc = m.new_roll_call_id(1798477004)
     assert int(rc, 36) == 1798477004
     assert rc.isalnum() and len(rc) <= 8
+
+
+async def test_roll_call_help_hands_off_to_a_dispatch_request(env):
+    nodes = {
+        **QUIET,
+        "!h1": SimNode(responder=replies("HELP water")),
+        "!h2": SimNode(responder=replies("OK")),
+        "!v1": SimNode(responder=volunteer(True, delay=0.2, done_after=0.2)),
+        "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            handle = await r.start_rollcall()
+            result = await handle.result()
+            code = m_code(r.rc_id, "!h1")
+            households = await handle.query(RollCallWorkflow.households)
+            req = r.client.get_workflow_handle(f"req-{code}", result_type=m.DispatchResult)
+            dispatch = await req.result()
+            status = await req.query(DispatchRequestWorkflow.status)
+    assert result.statuses == {"h1": m.HELP, "h2": m.OK}
+    assert households["!h1"]["status"] == m.HELP
+    assert households["!h1"]["request"] == code
+    assert households["!h1"]["last_press_code"] == m.HELP
+    assert households["!h1"]["last_press_at"]
+    assert households["!h2"]["request"] == ""
+    assert dispatch.status == m.COMPLETED and dispatch.volunteer_id == "v1"
+    assert (status["volunteer_name"], status["node"]) == ("Ana", "!h1")
+    assert status["assigned_at"] and status["closed_at"]
+    assert "One: HELP water" in r.radio.texts_to("!v1")[0]
+
+
+async def test_drill_records_answers_and_pages_nobody(env):
+    nodes = {
+        **QUIET,
+        "!h1": SimNode(responder=replies("HELP water")),
+        "!h2": SimNode(),
+        "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            handle = await r.start_rollcall(drill=True)
+            result = await handle.result()
+    assert result.statuses == {"h1": m.HELP, "h2": m.NO_ANSWER}
+    assert r.radio.texts_to("!h1")[0] == f"RCD {r.rc_id}"  # h1 is a box
+    assert r.radio.texts_to("!h2")[0].startswith("Drill roll call")
+    for v in ("!v1", "!v2", "!v3"):
+        assert r.radio.texts_to(v) == []
+    assert r.radio.texts_to("!coord") == ["Drill done: 1 HELP, 1 NO_ANSWER"]
+
+
+async def test_box_gets_rc_line_in_a_real_roll_call(env):
+    nodes = {**QUIET, "!h1": SimNode(responder=replies("OK")), "!h2": SimNode(responder=replies("OK")),
+             "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode()}
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            await (await r.start_rollcall()).result()
+    assert r.radio.texts_to("!h1") == [f"RC {r.rc_id}"]
+
+
+async def test_box_health_keeps_presses_and_never_clears_an_alert(env):
+    nodes = {**QUIET, "!h1": SimNode(), "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode()}
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            await r.route("!h1", "HURT", 11, lat=0.0, lon=0.0)
+            await r.route("!h1", "OK", 12)
+            await r.route("!h1", "OK", 12)  # resend
+            await r.route("!h1", "BOOT 3", 13)
+            health = r.client.get_workflow_handle(r.health_id)
+            boxes = {}
+            while "last_boot" not in boxes.get("!h1", {}):
+                await asyncio.sleep(0.1)
+                boxes = await health.query(BoxHealthWorkflow.boxes)
+    box = boxes["!h1"]
+    assert (box["last_press_code"], box["last_alert_code"]) == (m.OK, m.HURT)
+    assert box["last_packet"] == 12
+
+
+async def test_box_health_sweep_texts_the_technical_contact(env):
+    nodes = {**QUIET, "!tech": SimNode(), "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode()}
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            await r.client.start_workflow(
+                BoxHealthWorkflow.run,
+                m.BoxHealthInput(r.tuning, sweep_interval=1, battery_below=30),
+                id=r.health_id,
+                task_queue=r.mesh_queue,
+            )
+            await record_heard(r.client, "!h1", battery=22, tuning=r.tuning,
+                               mesh_queue=r.mesh_queue, health_id=r.health_id)
+            while not r.radio.texts_to("!tech"):
+                await asyncio.sleep(0.1)
+            health = r.client.get_workflow_handle(r.health_id)
+            boxes = await health.query(BoxHealthWorkflow.boxes)  # state survives continue-as-new
+            await health.terminate("test done")
+    assert r.radio.texts_to("!tech")[0] == "Box check: One battery 22%"
+    assert boxes["!h1"]["battery"] == 22
