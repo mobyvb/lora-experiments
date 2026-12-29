@@ -166,6 +166,10 @@ def create_app(backend: Backend, roster: list[m.Household], backend_name: str) -
     async def rollcall(req: RollCallRequest):
         return await act(backend.start_roll_call(req.drill))
 
+    @app.post("/api/reset")
+    async def reset():
+        return await act(backend.reset())
+
     @app.post("/api/visited")
     async def visited(req: VisitedRequest):
         if req.node not in {h.node for h in roster}:

@@ -68,6 +68,7 @@ class TemporalBackend:
         self._address = address
         self._namespace = namespace
         self._state_path = Path(state_path)
+        self._reset_path = self._state_path.with_name(self._state_path.name + ".reset")
         self._client: Client | None = None
 
     async def _connect(self) -> Client:
@@ -98,7 +99,7 @@ class TemporalBackend:
 
     async def _add_roll_call(self, snap: m.Snapshot, roster: list[m.Household]) -> None:
         desc = await self._describe()
-        if desc is None:
+        if desc is None or desc.start_time < self._reset_at():
             return
         snap.roll_call = m.RollCall(
             active=desc.status == WorkflowExecutionStatus.RUNNING,
@@ -126,7 +127,7 @@ class TemporalBackend:
             status.visited = h.node in visited
 
     async def _add_requests(self, snap: m.Snapshot) -> None:
-        since = datetime.now(timezone.utc) - REQUEST_WINDOW
+        since = max(datetime.now(timezone.utc) - REQUEST_WINDOW, self._reset_at())
         query = (
             f"WorkflowType = '{DISPATCH_WORKFLOW}' "
             f"AND StartTime > '{since:%Y-%m-%dT%H:%M:%SZ}'"
@@ -178,6 +179,28 @@ class TemporalBackend:
         except WorkflowAlreadyStartedError:
             raise ActionError("A roll-call is already running.") from None
         return "Drill started." if drill else "Roll-call started."
+
+    async def reset(self) -> str:
+        """Stop running roll-calls and requests, and hide everything started before now."""
+        client = await self._connect()
+        running = f"ExecutionStatus = 'Running' AND (WorkflowId = '{ROLLCALL_ID}' OR WorkflowType = '{DISPATCH_WORKFLOW}')"
+        try:
+            async for run in client.list_workflows(running, rpc_timeout=RPC_TIMEOUT):
+                await client.get_workflow_handle(run.id, run_id=run.run_id).terminate(
+                    "Board reset", rpc_timeout=RPC_TIMEOUT
+                )
+        except Exception:
+            log.warning("reset could not stop every workflow", exc_info=True)
+            raise ActionError("Couldn't stop everything. Check that the gateway is running.") from None
+        self._reset_path.write_text(datetime.now(timezone.utc).isoformat())
+        self._save_visited({})
+        return "Board reset."
+
+    def _reset_at(self) -> datetime:
+        try:
+            return datetime.fromisoformat(self._reset_path.read_text().strip())
+        except (FileNotFoundError, ValueError):
+            return datetime.min.replace(tzinfo=timezone.utc)
 
     async def mark_visited(self, node: str) -> str:
         """Record a visit against the current roll-call."""

@@ -72,7 +72,8 @@
   .action { display: flex; flex: 1 1 320px; align-items: center; gap: var(--s1); }
   .action > button { flex: 1; }
   #start { font-size: 1.3rem; }
-  #drill { background: var(--surface); color: var(--fg); }
+  #drill, #reset { background: var(--surface); color: var(--fg); }
+  #reset { min-height: 48px; font-size: 1rem; border-style: dashed; }
   @media (max-width: 599px) {
     .action { flex-direction: column; flex-basis: 100%; align-items: stretch; }
     .action > button { flex: none; }
@@ -234,6 +235,15 @@
     <div class="tip">
       <button type="button" class="info" aria-label="What is Start drill?" aria-expanded="false" aria-describedby="tip-drill"><i aria-hidden="true">i</i></button>
       <div class="bubble" id="tip-drill" role="tooltip" hidden><div>A practice roll-call. Boxes show that it is practice, and no volunteers are sent.</div></div>
+    </div>
+  </div>
+</div>
+<div class="actions">
+  <div class="action">
+    <button type="button" id="reset">Reset board (prototype)</button>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Reset board?" aria-expanded="false" aria-describedby="tip-reset"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-reset" role="tooltip" hidden><div>Stops any running roll-call and help request and clears the board. For testing only.</div></div>
     </div>
   </div>
 </div>
@@ -435,6 +445,10 @@ $("start").onclick = () => {
 };
 $("drill").onclick = () => {
   if (confirm("Start a practice drill? No volunteers will be sent.")) post("/api/rollcall", { drill: true }, $("drill"));
+};
+
+$("reset").onclick = () => {
+  if (confirm("Reset the board? This stops any running roll-call and help requests and clears the board.")) post("/api/reset", {}, $("reset"));
 };
 
 let openTip = null;

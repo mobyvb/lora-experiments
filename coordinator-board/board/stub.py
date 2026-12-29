@@ -93,6 +93,11 @@ class StubBackend:
         self._begin(datetime.now(timezone.utc), drill)
         return "Drill started." if drill else "Roll-call started."
 
+    async def reset(self) -> str:
+        """Back to the starting demo state."""
+        self.__init__()
+        return "Board reset."
+
     async def mark_visited(self, node: str) -> str:
         """Remember the visit until the next roll-call."""
         self._visited.add(node)

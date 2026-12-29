@@ -119,6 +119,9 @@ From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
 | `mesh-workflow-worker` | `/opt/mesh/bin/workflow-worker` (`meshflows`, queue `WORKFLOW_TASK_QUEUE`) | the dev server |
 | `mesh-coordinator-board` | `/opt/mesh/bin/coordinator-board` | the dev server |
 
+`./scripts/restart.sh` restarts the three mesh services and shows their state
+(`--all` adds the dev server).
+
 Settings live in `/etc/mesh/mesh.env` (`RADIO_PORT`, `TEMPORAL_ADDRESS`,
 `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`,
 `ACK_TIMEOUT`, `ACCEPT_IMPLICIT_ACK`, `COORDINATOR_PORT`). After a

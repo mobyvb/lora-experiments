@@ -22,6 +22,10 @@ class Backend(Protocol):
         """Record a visit and return a message for the coordinator."""
         ...
 
+    async def reset(self) -> str:
+        """Clear the board back to a blank state (prototype only)."""
+        ...
+
 
 def make_backend(
     name: str,

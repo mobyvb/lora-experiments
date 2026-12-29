@@ -73,3 +73,10 @@ def test_temporal_drill_is_refused_without_connecting(tmp_path):
     with pytest.raises(ActionError):
         asyncio.run(backend.start_roll_call(drill=True))
     assert backend._client is None
+
+
+def test_reset_restores_the_starting_state(client):
+    client.post("/api/visited", json={"node": "!h3"})
+    assert client.post("/api/reset").json() == {"message": "Board reset."}
+    tiles = client.get("/api/board").json()["tiles"]
+    assert not any(t["visited"] for t in tiles)
