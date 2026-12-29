@@ -5,94 +5,258 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neighbourhood check</title>
 <style>
-  :root { --bg: #fff; --fg: #000; --muted: #444; --focus: #0047d6; }
+  :root {
+    --bg: #eceef1; --surface: #fff; --fg: #0d1117; --muted: #3d4650; --line: #bcc3cc; --focus: #0047d6;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+    --r: 10px; --r-small: 6px;
+  }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #000; --fg: #fff; --muted: #ccc; --focus: #7fb0ff; }
+    :root { --bg: #0b0d10; --surface: #171b21; --fg: #f4f6f8; --muted: #c2c9d2; --line: #3b434e; --focus: #8ab8ff; }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0 auto; padding: 16px; max-width: 1200px; background: var(--bg); color: var(--fg);
-    font: 20px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0 auto; padding: var(--s4); max-width: 1200px; background: var(--bg); color: var(--fg);
+    font: 20px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums;
   }
   [hidden] { display: none !important; }
-  h1 { margin: 0; font-size: 1.8rem; }
-  h2 { margin: 0 0 8px; font-size: 1.3rem; }
-  p { margin: 4px 0; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 1.8rem; line-height: 1.15; letter-spacing: -.01em; }
+  h2 { font-size: 1.35rem; line-height: 1.25; }
+
+  header {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s1) var(--s4);
+    padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--line);
+    border-top: 6px solid var(--fg); border-radius: var(--r);
+  }
+  .heading { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+  header .heading { grid-column: 1 / -1; justify-content: space-between; }
+  #rollcall { font-weight: 700; }
+  #updated { color: var(--muted); font-size: 1rem; }
+  @media (min-width: 700px) {
+    header .heading { grid-column: 1; justify-content: flex-start; }
+    #updated { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+  }
+  @media (max-width: 699px) {
+    header .heading > :first-child { flex: 1; }
+    #updated { grid-column: 1 / -1; }
+  }
+
   .badge {
-    display: inline-block; padding: 2px 10px; border: 3px solid currentColor;
-    border-radius: 6px; font-weight: 800;
+    display: inline-block; padding: 0 var(--s3); border: 3px solid currentColor;
+    border-radius: var(--r-small); font-weight: 800;
   }
   .drill { background: #ffb000; color: #000; border-color: #000; }
-  #updated { color: var(--muted); }
-  .box { margin: 16px 0; padding: 16px; border: 4px solid; border-radius: 10px; font-weight: 700; }
-  #offline { background: #b3001b; color: #fff; border-color: #fff; outline: 4px solid #b3001b; font-size: 1.4rem; }
-  #message.good { background: #0b6e2f; color: #fff; border-color: #0b6e2f; }
-  #message.bad { background: #fff; color: #000; border-color: #7a0012; border-width: 8px; }
-  #summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-  #summary span { padding: 6px 12px; border-radius: 8px; font-weight: 800; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+
+  .box { margin: var(--s4) 0; padding: var(--s4); border: 4px solid; border-radius: var(--r); font-weight: 700; }
+  #offline { margin-top: var(--s1); background: #9e0018; color: #fff; border-color: #fff; outline: 4px solid #9e0018; font-size: 1.4rem; }
+  #message.good { background: #095c27; color: #fff; border-color: #095c27; }
+  #message.bad { background: #fff; color: #000; border-color: #9e0018; border-width: 8px; }
+
+  .overview { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin: var(--s5) 0 var(--s4); }
+  #summary { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  #summary:empty { display: none; }
+  #summary > span {
+    padding: var(--s1) var(--s3); border: 2px solid var(--s-edge); border-radius: var(--r-small);
+    background: var(--s-bg); color: var(--s-fg); font-weight: 800;
+  }
+
   button {
-    font: inherit; font-weight: 800; min-height: 64px; padding: 12px 20px; cursor: pointer;
-    background: var(--fg); color: var(--bg); border: 3px solid var(--fg); border-radius: 10px;
+    font: inherit; font-weight: 800; min-height: 64px; padding: var(--s3) var(--s5); cursor: pointer;
+    background: var(--fg); color: var(--surface); border: 3px solid var(--fg); border-radius: var(--r);
   }
   button:disabled { opacity: .6; cursor: wait; }
   button:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
-  .actions button { flex: 1 1 260px; }
-  #health { margin: 16px 0; padding: 12px 16px; border: 3px solid var(--fg); border-radius: 10px; }
-  #health ul { margin: 0; padding-left: 24px; }
-  #requests { margin: 16px 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); margin: var(--s4) 0; }
+  .action { display: flex; flex: 1 1 320px; align-items: center; gap: var(--s1); }
+  .action > button { flex: 1; }
+  #start { font-size: 1.3rem; }
+  #drill { background: var(--surface); color: var(--fg); }
+  @media (max-width: 599px) {
+    .action { flex-direction: column; flex-basis: 100%; align-items: stretch; }
+    .action > button { flex: none; }
+    .action > .tip { align-self: flex-end; }
+  }
+
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: var(--s4); align-items: start; }
+  .panel { padding: var(--s3) var(--s4) var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+  .panel .heading { margin-bottom: var(--s2); }
+  #health ul { margin: 0; padding-left: var(--s5); }
+  #health li + li { margin-top: var(--s2); }
+  #rows { display: grid; gap: var(--s2); }
   .request {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 8px;
-    padding: 12px 16px; border: 3px solid; border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); padding: var(--s3) var(--s4);
+    border: 3px solid var(--s-edge); border-radius: var(--r-small); background: var(--s-bg); color: var(--s-fg);
   }
-  .req-UNASSIGNED { background: #b3001b; color: #fff; border-color: #4d000c; }
-  .req-PENDING { background: #ffb000; color: #000; border-color: #000; }
-  .req-ASSIGNED { background: #0b4f9c; color: #fff; border-color: #04264d; }
-  .req-STALE { background: #595959; color: #fff; border-color: #000; }
-  .req-COMPLETED { background: #fff; color: #000; border-color: #777; }
-  .req-UNKNOWN { background: #fff; color: #000; border-color: #000; border-style: dashed; }
-  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .request .word { font-size: 1.4rem; }
+
+  .req-UNASSIGNED { --s-bg: #9e0018; --s-fg: #fff; --s-edge: #4d000c; }
+  .req-PENDING { --s-bg: #ffb000; --s-fg: #000; --s-edge: #000; }
+  .req-ASSIGNED { --s-bg: #0a4a91; --s-fg: #fff; --s-edge: #04264d; }
+  .req-STALE { --s-bg: #4d4d4d; --s-fg: #fff; --s-edge: #000; }
+  .req-COMPLETED { --s-bg: #fff; --s-fg: #000; --s-edge: #777; }
+  .req-UNKNOWN { --s-bg: #fff; --s-fg: #000; --s-edge: #000; }
+  .request.req-UNKNOWN { border-style: dashed; }
+  .request.req-UNASSIGNED { box-shadow: 0 0 0 3px var(--surface), 0 0 0 7px #9e0018; margin: 7px; }
+
+  .households { margin: var(--s6) 0 var(--s3); }
+  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--s4); }
   .tile {
-    display: flex; flex-direction: column; gap: 4px; padding: 16px; overflow-wrap: anywhere;
-    border: 3px solid; border-left-width: 16px; border-radius: 10px;
+    display: flex; flex-direction: column; gap: var(--s1); padding: var(--s4); overflow-wrap: anywhere;
+    background: var(--s-bg); color: var(--s-fg); border: 3px solid var(--s-edge);
+    border-left-width: 14px; border-radius: var(--r);
   }
-  .tile h3 { margin: 0; font-size: 1.5rem; }
-  .word { font-size: 2rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; }
-  .notes { font-size: .9rem; }
+  .tile h3 { font-size: 1.5rem; line-height: 1.2; }
+  .word { font-size: 1.9rem; font-weight: 900; line-height: 1.15; text-transform: uppercase; }
+  .tile .word { padding-bottom: var(--s3); margin-bottom: var(--s2); border-bottom: 2px solid; }
+  .notes { font-size: 1rem; }
   .help { font-weight: 800; }
-  .tile button { margin-top: auto; min-height: 56px; background: #fff; color: #000; border-color: #000; }
-  .tile .badge { margin-top: auto; align-self: flex-start; background: #fff; color: #000; }
-  .OK { background: #0b6e2f; color: #fff; border-color: #043d18; }
-  .HELP { background: #ffb000; color: #000; border-color: #000; border-left-style: double; }
-  .HURT { background: #b3001b; color: #fff; border-color: #4d000c; }
-  .WAITING { background: #d0d0d0; color: #000; border-color: #555; border-left-style: dotted; }
-  .NO_ANSWER { background: #595959; color: #fff; border-color: #000; border-left-style: dashed; }
-  .SILENT { background: #000; color: #fff; border-color: #fff; outline: 3px solid #000; }
-  .NONE { background: #fff; color: #000; border-color: #777; border-width: 6px 6px 6px 16px; }
-  footer { margin-top: 32px; color: var(--muted); font-size: .8rem; }
+  .tile button, .tile .badge { margin-top: auto; }
+  .tile p:last-of-type { margin-bottom: var(--s3); }
+  .tile button { min-height: 60px; background: #fff; color: #000; border-color: #000; }
+  .tile button:focus-visible { outline-color: var(--s-fg); }
+  .tile .badge { align-self: flex-start; background: #fff; color: #000; }
+
+  .OK { --s-bg: #e2f1e6; --s-fg: #08431d; --s-edge: #0b6e2f; }
+  .HELP { --s-bg: #ffb000; --s-fg: #000; --s-edge: #000; }
+  .HURT { --s-bg: #9e0018; --s-fg: #fff; --s-edge: #4d000c; }
+  .WAITING { --s-bg: #d3d6da; --s-fg: #000; --s-edge: #555; }
+  .NO_ANSWER { --s-bg: #4d4d4d; --s-fg: #fff; --s-edge: #000; }
+  .SILENT { --s-bg: #000; --s-fg: #fff; --s-edge: #000; }
+  .NONE { --s-bg: #fff; --s-fg: #000; --s-edge: #777; }
+  .tile.HELP { border-left-style: double; }
+  .tile.WAITING { border-left-style: dotted; }
+  .tile.NO_ANSWER { border-left-style: dashed; }
+  .tile.HURT { box-shadow: 0 0 0 3px var(--bg), 0 0 0 7px #d0021f; }
+  @media (prefers-color-scheme: dark) {
+    .OK { --s-bg: #0f2b19; --s-fg: #d3f5dc; --s-edge: #2f9e55; }
+    .SILENT { --s-edge: #fff; }
+  }
+
+  .tip { position: relative; display: inline-flex; flex: none; font-size: 1rem; }
+  button.info {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    min-width: 44px; min-height: 44px; padding: 0; background: none; color: var(--fg);
+    border: 0; border-radius: var(--r-small); font-weight: 700;
+  }
+  .info i {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px;
+    border: 2px solid; border-radius: 50%; font: 800 18px/1 Georgia, serif;
+  }
+  .info[aria-expanded="true"] i { background: var(--fg); color: var(--surface); border-color: var(--fg); }
+  /* padding, not margin: the pointer must reach the bubble without crossing a gap. */
+  .bubble { position: absolute; z-index: 10; top: 100%; left: 0; width: min(320px, calc(100vw - 32px)); padding-top: var(--s1); }
+  .legend .bubble { width: min(420px, calc(100vw - 32px)); }
+  .bubble > div {
+    padding: var(--s3) var(--s4); background: var(--surface); color: var(--fg); border: 2px solid var(--fg);
+    border-radius: var(--r); font-size: 1rem; font-weight: 400; line-height: 1.45; text-align: left;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .3);
+  }
+  .bubble ul { margin: 0; padding: 0; list-style: none; }
+  .bubble li { margin-bottom: var(--s3); }
+  .bubble li:last-child { margin-bottom: 0; }
+  .bubble li > span {
+    display: inline-block; margin-right: var(--s2); padding: 0 var(--s2); border: 2px solid var(--s-edge);
+    border-radius: var(--r-small); background: var(--s-bg); color: var(--s-fg); font-weight: 800;
+  }
+  .bubble p { margin: var(--s4) 0 var(--s2); font-weight: 800; }
+
+  footer { margin-top: var(--s6); padding-top: var(--s3); border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+  footer:empty { display: none; }
 </style>
 </head>
 <body>
 <div id="offline" class="box" role="alert" hidden></div>
 <header>
-  <h1>Neighbourhood check</h1>
-  <p id="rollcall" role="status">Loading…</p>
+  <div class="heading">
+    <h1>Neighbourhood check</h1>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is this page?" aria-expanded="false" aria-describedby="tip-page"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-page" role="tooltip" hidden><div>This page shows every household's Help Box. It updates by itself every few seconds.</div></div>
+    </div>
+  </div>
+  <div class="heading">
+    <p id="rollcall" role="status">Loading…</p>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is the roll-call line?" aria-expanded="false" aria-describedby="tip-rollcall"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-rollcall" role="tooltip" hidden><div>A roll-call asks every household if they are OK. This line says whether one is running, and when the last one started. A drill is a practice.</div></div>
+    </div>
+  </div>
   <p id="updated"></p>
 </header>
-<div id="summary"></div>
+<div class="overview">
+  <div id="summary"></div>
+  <div class="tip legend">
+    <button type="button" class="info" aria-expanded="false" aria-describedby="tip-legend"><i aria-hidden="true">i</i> What the colours mean</button>
+    <div class="bubble" id="tip-legend" role="tooltip" hidden>
+      <div>
+        <ul>
+          <li><span class="OK"><span aria-hidden="true">✓</span> OK</span> Everyone in the household is fine.</li>
+          <li><span class="HELP"><span aria-hidden="true">!</span> NEEDS HELP</span> They need help, but it is not urgent.</li>
+          <li><span class="HURT"><span aria-hidden="true">✚</span> INJURED</span> Someone is hurt.</li>
+          <li><span class="WAITING"><span aria-hidden="true">…</span> NO ANSWER YET</span> Waiting for them to press a button.</li>
+          <li><span class="NO_ANSWER"><span aria-hidden="true">?</span> NO ANSWER</span> They didn't answer. A volunteer was asked to check.</li>
+          <li><span class="SILENT"><span aria-hidden="true">✕</span> BOX SILENT</span> We haven't heard from their box in over 6 hours.</li>
+          <li><span class="NONE"><span aria-hidden="true">○</span> NOT CHECKED</span> Not part of the latest roll-call.</li>
+        </ul>
+        <p>Help requests</p>
+        <ul>
+          <li><span class="req-UNASSIGNED">NO VOLUNTEER FOUND</span> Nobody is on the way.</li>
+          <li><span class="req-PENDING">FINDING A VOLUNTEER</span> Someone is being asked to go.</li>
+          <li><span class="req-ASSIGNED">HELP COMING</span> A volunteer is on the way.</li>
+          <li><span class="req-STALE">NOT CLOSED</span> Nobody marked it done.</li>
+          <li><span class="req-COMPLETED">DONE</span> The help has been given.</li>
+          <li><span class="req-UNKNOWN">STATUS UNKNOWN</span> We can't tell how it is going.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="actions">
-  <button type="button" id="start">Start roll-call</button>
-  <button type="button" id="drill">Start drill</button>
+  <div class="action">
+    <button type="button" id="start">Start roll-call</button>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Start roll-call?" aria-expanded="false" aria-describedby="tip-start"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-start" role="tooltip" hidden><div>Every Help Box beeps and asks the household to press a button. A volunteer checks on households that don't answer.</div></div>
+    </div>
+  </div>
+  <div class="action">
+    <button type="button" id="drill">Start drill</button>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Start drill?" aria-expanded="false" aria-describedby="tip-drill"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-drill" role="tooltip" hidden><div>A practice roll-call. Boxes show that it is practice, and no volunteers are sent.</div></div>
+    </div>
+  </div>
 </div>
 <div id="message" class="box" role="status" aria-live="polite" hidden></div>
-<section id="health" hidden>
-  <h2>Box problems</h2>
+<div class="panels">
+<section id="health" class="panel" hidden>
+  <div class="heading">
+    <h2>Box problems</h2>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Box problems?" aria-expanded="false" aria-describedby="tip-health"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-health" role="tooltip" hidden><div>Boxes we haven't heard from in 6 hours, or with a battery under 30%. Ask the household to plug the box in, or tell the technical person.</div></div>
+    </div>
+  </div>
   <div id="problems"></div>
 </section>
-<section id="requests" hidden>
-  <h2>Help requests</h2>
+<section id="requests" class="panel" hidden>
+  <div class="heading">
+    <h2>Help requests</h2>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Help requests?" aria-expanded="false" aria-describedby="tip-requests"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-requests" role="tooltip" hidden><div>Help asked for outside a roll-call, and whether a volunteer is on the way.</div></div>
+    </div>
+  </div>
   <div id="rows"></div>
 </section>
+</div>
+<div class="heading households">
+    <h2>Households</h2>
+    <div class="tip">
+      <button type="button" class="info" aria-label="What is Households?" aria-expanded="false" aria-describedby="tip-households"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-households" role="tooltip" hidden><div>One card for each household. Press Mark visited once someone has checked on that household.</div></div>
+    </div>
+</div>
 <main id="tiles"></main>
 <footer id="notices" hidden></footer>
 
@@ -167,7 +331,13 @@ function requestRow(r) {
 function render(board) {
   renderRollCall(board.roll_call);
   $("updated").textContent = `Updated ${time(board.updated_at, true)}`;
-  $("summary").replaceChildren(...board.counts.map(c => el("span", `${c.count} ${c.word}`, c.state)));
+  $("summary").replaceChildren(...board.counts.map(c => {
+    const chip = el("span", "", c.state);
+    const symbol = el("span", `${SYMBOLS[c.state]} `);
+    symbol.setAttribute("aria-hidden", "true");
+    chip.append(symbol, `${c.count} ${c.word}`);
+    return chip;
+  }));
 
   const list = el("ul");
   for (const p of board.health) {
@@ -244,6 +414,51 @@ $("start").onclick = () => {
 $("drill").onclick = () => {
   if (confirm("Start a practice drill? No volunteers will be sent.")) post("/api/rollcall", { drill: true }, $("drill"));
 };
+
+let openTip = null;
+let pinned = false;
+
+function closeTip() {
+  if (!openTip) return;
+  openTip.querySelector("button").setAttribute("aria-expanded", "false");
+  openTip.querySelector(".bubble").hidden = true;
+  openTip = null;
+  pinned = false;
+}
+
+function showTip(tip) {
+  if (openTip === tip) return;
+  closeTip();
+  openTip = tip;
+  tip.querySelector("button").setAttribute("aria-expanded", "true");
+  const bubble = tip.querySelector(".bubble");
+  bubble.style.left = "0";
+  bubble.hidden = false;
+  const box = bubble.getBoundingClientRect();
+  const overflow = box.right - (document.documentElement.clientWidth - 8);
+  if (overflow > 0) bubble.style.left = `${-Math.min(overflow, box.left - 8)}px`;
+}
+
+for (const tip of document.querySelectorAll(".tip")) {
+  const button = tip.querySelector("button");
+  tip.onpointerenter = event => { if (event.pointerType === "mouse") showTip(tip); };
+  tip.onpointerleave = event => {
+    if (event.pointerType === "mouse" && openTip === tip && !pinned && !button.matches(":focus-visible")) closeTip();
+  };
+  // A tap also focuses in some browsers; only keyboard focus opens, so the click can toggle.
+  button.onfocus = () => { if (button.matches(":focus-visible")) showTip(tip); };
+  // Pressing on the bubble's text must not blur the button, which would close it.
+  tip.querySelector(".bubble").onmousedown = event => event.preventDefault();
+  tip.onfocusout = event => { if (openTip === tip && !tip.contains(event.relatedTarget)) closeTip(); };
+  button.onclick = () => {
+    if (openTip === tip && pinned) return closeTip();
+    showTip(tip);
+    pinned = true;
+  };
+}
+document.addEventListener("pointerdown", event => { if (openTip && !openTip.contains(event.target)) closeTip(); });
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeTip(); });
+window.addEventListener("resize", closeTip);
 
 async function poll() {
   await refresh();
