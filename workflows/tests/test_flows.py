@@ -3,7 +3,7 @@ import random
 
 from meshflows import models as m
 from meshflows.simulator import SimNode, replies, volunteer
-from meshflows.workflows import DispatchRequestWorkflow
+from meshflows.workflows import DispatchRequestWorkflow, RollCallWorkflow
 
 from conftest import rig
 
@@ -34,6 +34,20 @@ async def test_lost_ping_is_retried(env):
     assert result.statuses == {"h1": m.OK, "h2": m.OK}
     assert r.radio.attempts["!h1"] == 3
     assert r.radio.texts_to("!coord") == ["Roll call done: 2 OK"]
+
+
+async def test_help_detail_is_queryable(env):
+    nodes = {
+        **QUIET,
+        "!h1": SimNode(responder=replies("HELP water")),
+        "!h2": SimNode(responder=replies("OK")),
+        "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            handle = await r.start_rollcall()
+            await handle.result()
+            assert await handle.query(RollCallWorkflow.details) == {"h1": "water"}
 
 
 async def test_silent_household_escalates_to_nearest_volunteer(env):
@@ -105,6 +119,26 @@ async def test_duplicate_inbound_packet_is_ignored(env):
     assert result.status == m.COMPLETED
     assert len(r.radio.texts_to("!v1")) == 1
     assert len(r.radio.texts_to("!res1")) == 3  # received, on the way, closed
+
+
+async def test_help_outside_a_roll_call_starts_a_request(env):
+    nodes = {
+        **QUIET,
+        "!v1": SimNode(responder=volunteer(True, delay=0.5, done_after=0.5)),
+        "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes) as r:
+        async with r.mesh_worker():
+            pid = random.randrange(1 << 16)
+            outcome = await r.route("!res1", "HELP water", pid, lat=0.0, lon=0.0)
+            result = await r.client.get_workflow_handle(
+                f"req-{pid & 0xFFFF:04x}", result_type=m.DispatchResult
+            ).result()
+            ok = await r.route("!res1", "OK", pid + 1)
+    assert outcome == "started"
+    assert "HELP water" in r.radio.texts_to("!v1")[0]
+    assert result.status == m.COMPLETED
+    assert ok == "no_workflow"  # an OK with no roll-call needs no action
 
 
 async def test_worker_restart_mid_rollcall(env):

@@ -86,6 +86,7 @@ class HouseholdResult:
     status: str
     pings: int
     escalated_to: str | None = None
+    detail: str = ""
 
 
 @dataclass

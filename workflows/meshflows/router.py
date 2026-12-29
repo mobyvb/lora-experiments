@@ -43,8 +43,16 @@ async def route_inbound(
 
     try:
         if kind in (m.OK, m.HELP, m.HURT):
-            await client.get_workflow_handle(rollcall_id).signal(RollCallWorkflow.reply, msg)
-            return "signaled"
+            try:
+                await client.get_workflow_handle(rollcall_id).signal(RollCallWorkflow.reply, msg)
+                return "signaled"
+            except RPCError as e:
+                no_roll_call = e.status in (RPCStatusCode.NOT_FOUND, RPCStatusCode.FAILED_PRECONDITION)
+                if kind == m.OK or not no_roll_call:
+                    raise
+            # Outside a roll-call, HELP and HURT are handled as a help request.
+            msg = m.Msg(node, packet_id, kind, f"{kind} {arg}".strip(), lat, lon)
+            kind = m.NEED
         if kind == m.NEED:
             await client.start_workflow(
                 DispatchRequestWorkflow.run,

@@ -96,7 +96,8 @@ class HouseholdCheckWorkflow:
             if await send_text(v.node, text, t):
                 volunteer = v.id
                 break
-        return m.HouseholdResult(h.id, self._status, pings, volunteer)
+        detail = self._reply.arg if self._reply is not None else ""
+        return m.HouseholdResult(h.id, self._status, pings, volunteer, detail)
 
 
 @workflow.defn
@@ -106,6 +107,7 @@ class RollCallWorkflow:
         self._started = False
         self._seen: set[int] = set()
         self._tally: dict[str, str] = {}
+        self._details: dict[str, str] = {}
 
     @workflow.signal
     async def reply(self, msg: m.Msg) -> None:
@@ -127,6 +129,11 @@ class RollCallWorkflow:
     def tally(self) -> dict[str, str]:
         return self._tally
 
+    @workflow.query
+    def details(self) -> dict[str, str]:
+        """Free text that came with each household's HELP or HURT reply."""
+        return self._details
+
     @workflow.run
     async def run(self, inp: m.RollCallInput) -> m.RollCallResult:
         roster = await load_roster()
@@ -142,6 +149,8 @@ class RollCallWorkflow:
         async def finish(h: m.Household) -> None:
             res: m.HouseholdResult = await self._children[h.node]
             self._tally[h.id] = res.status
+            if res.detail:
+                self._details[h.id] = res.detail
 
         await asyncio.gather(*(finish(h) for h in roster.households))
 

@@ -34,6 +34,7 @@ ROLLCALL_WORKFLOW = "RollCallWorkflow"
 ROLLCALL_ID = "rollcall-active"
 TASK_QUEUE = "mesh-workflows"
 TALLY_QUERY = "tally"
+DETAILS_QUERY = "details"  # household id -> free text sent with HELP or HURT
 DISPATCH_WORKFLOW = "DispatchRequestWorkflow"
 DISPATCH_STATUS_QUERY = "status"
 REQUEST_WINDOW = timedelta(hours=24)
@@ -112,10 +113,16 @@ class TemporalBackend:
             log.warning("tally query failed", exc_info=True)
             snap.notices.append("The gateway didn't answer. Is the workflow worker running?")
             return
+        try:
+            details = await handle.query(DETAILS_QUERY, rpc_timeout=RPC_TIMEOUT)
+        except Exception:
+            details = {}  # a worker without the query still shows the tally
         visited = self._load_visited().get(desc.run_id, [])
         for h in roster:
             status = snap.statuses[h.node]
             status.state, status.help = TALLY.get(tally.get(h.household_id), (m.NONE, None))
+            if status.help and details.get(h.household_id):
+                status.help = f"{status.help}: {details[h.household_id][:80]}"
             status.visited = h.node in visited
 
     async def _add_requests(self, snap: m.Snapshot) -> None:
