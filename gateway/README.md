@@ -146,6 +146,25 @@ C. **No internet.** Disconnect the router's WAN (or `sudo ip route del
 D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
    pre-check and retry; replug, it recovers without manual action.
 
+## 8. End-to-end with two Cardputers
+`setup.sh` installs a demo roster: Han Solo is CP-1 (`!02e96640`), Leia Organa
+is CP-2 (`!857853d0`), and CP-2 is also the volunteer and coordinator. Both files
+live in `/opt/mesh/` (`roster.json` for the workflows, `roster.csv` for the
+board); edit them for other nodes. Existing `/etc/mesh/mesh.env` files need
+these two lines added, then a `git pull` and `sudo ./scripts/setup.sh`:
+```
+ROSTER_PATH=/opt/mesh/roster.json
+BOARD_ROSTER=/opt/mesh/roster.csv
+```
+1. Both Cardputers on, on the `mesh-lab` channel, within range of the gateway T3.
+2. Open the board at `http://<mini-pc-ip>:8080` and press **Start drill**, then
+   **Start roll-call**.
+3. Each Cardputer receives a DM; reply `OK` (or `HELP water`) on the keyboard.
+4. Watch the tiles change, and the workflow under `http://<mini-pc-ip>:8233`.
+   Leave one Cardputer silent to see the re-ping and the escalation text.
+
+Radio and workflow logs: `journalctl -u mesh-radio-bridge -u mesh-workflow-worker -f`.
+
 ## Roles in tests
 | Machine | Role |
 |---|---|

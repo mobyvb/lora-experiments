@@ -42,6 +42,10 @@ cp -r "$repo/coordinator-board" /opt/mesh/coordinator-board
 chown -R mesh:mesh /opt/mesh/coordinator-board
 install -m 0755 -o mesh -g mesh "$repo/coordinator-board/bin/coordinator-board" /opt/mesh/bin/coordinator-board
 
+# Demo roster (two Cardputers); edit these for your own nodes.
+[ -f /opt/mesh/roster.json ] || install -m 0644 -o mesh -g mesh "$here/config/demo-roster.json" /opt/mesh/roster.json
+[ -f /opt/mesh/roster.csv ] || install -m 0644 -o mesh -g mesh "$here/config/demo-roster.csv" /opt/mesh/roster.csv
+
 [ -f /etc/mesh/mesh.env ] || install -m 0644 "$here/config/mesh.env" /etc/mesh/mesh.env
 install -m 0755 -o mesh -g mesh "$repo/bridge/bin/radio-bridge" "$repo/workflows/bin/workflow-worker" /opt/mesh/bin/
 install -m 0644 "$here"/config/*.service /etc/systemd/system/
