@@ -42,9 +42,8 @@
 
 | Status | Question |
 |---|---|
-| Open | Are the T3s 915 MHz? |
+| Confirmed | The T3s are the combined 868/915 board, run as region US |
 | Open | Which T3 is the Help Box, and is there then a second gateway or a spare? |
-| Open | Range-test area and route |
 | Open | T3 header positions of IO4 and IO34 (read the silkscreen) |
 | Open | T3 current draw and Help Box battery size |
 | Open | T3 battery connector: sources say 1.25 mm, the schematic says PH 2.0 mm. Measure, and check polarity |
