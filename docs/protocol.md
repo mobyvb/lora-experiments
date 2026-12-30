@@ -2,8 +2,8 @@
 
 **Status: proposal, not decided.** The Help Box sketch implements it
 ([protocol.h](../help-box/help_box/protocol.h) holds the codes and timing) and the
-[simulator](../help-box/sim_gateway.py) speaks it. The workflows and router do not
-yet; see [the gap](#what-the-workflows-do-today). No real bridge exists.
+[simulator](../help-box/sim_gateway.py) speaks it. The workflows implement part of
+it; see [the gap](#what-the-workflows-do-today).
 
 ## Box to gateway: `<code> <n>`
 
@@ -104,10 +104,7 @@ messages, so the bridge parses one vocabulary. Open.
 | Area | Today | Proposal needs |
 |---|---|---|
 | Argument after HELP | Read as the need | It is the press counter |
-| HELP/HURT outside a roll-call | `no_workflow` | Start dispatch |
-| Roll-call ping | `Roll call: reply OK, HELP <need> or HURT` | `RC <id>` |
-| Roll-call id | `rc-<unix time>`, 13 characters (workflows demo) | Base36 of the Unix time, 6 lowercase alphanumerics (box limit 8); coordinator board done |
 | Pings | 2, then escalate | Resend until answered or deadline |
-| Second reply from a household | Ignored | Later press wins |
-| ACK, `RC END`, drill, `BOOT` | None | Required |
+| Second reply from a household | A HELP or HURT after OK starts a request; other repeats ignored | Later press wins |
+| ACK, `RC END` | None | Required |
 | Requester feedback | Free-text sentences | `COMING`, `STILL LOOKING`, `DONE` |

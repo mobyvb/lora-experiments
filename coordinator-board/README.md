@@ -30,7 +30,7 @@ BOARD_BACKEND=temporal .venv/bin/python -m board
 
 The gateway runs `mesh-coordinator-board.service`, which starts
 `/opt/mesh/bin/coordinator-board` as user `mesh` with `/etc/mesh/mesh.env`
-(see [../gateway/README.md](../gateway/README.md)). Not yet deployed to a gateway.
+(see [../gateway/README.md](../gateway/README.md)).
 
 1. Copy this folder to `/opt/mesh/coordinator-board`.
 2. Into `/opt/mesh/venv`: `pip install /opt/mesh/coordinator-board`

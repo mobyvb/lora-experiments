@@ -63,12 +63,12 @@ port.
 
 | Folder | What it is | Status |
 |---|---|---|
-| [radios/](radios/README.md) | Radio setup runbook, packet logger, range-test map | Untested on hardware (map script tried on a sample CSV) |
-| [gateway/](gateway/README.md) | Mini PC OS, systemd services, udev rule, setup scripts | Untested on hardware |
-| [workflows/](workflows/README.md) | Roll-call and dispatch workflows with a simulated radio | Built in simulation |
-| [bridge/](bridge/README.md) | Radio bridge: owns the gateway T3, `send_text` with ack, inbound text to the workflows | Built and tested against a fake radio; untested on hardware |
-| [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Built in simulation; untested on hardware |
-| [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Built in simulation; not deployed |
+| [radios/](radios/README.md) | Radio setup runbook, packet logger, range-test map | Six radios set up; gateway-only range measured; map needs a walk with positions |
+| [gateway/](gateway/README.md) | Mini PC OS, systemd services, udev rule, setup scripts | Running on the Beelink; reboot, power-pull, no-internet and replug tests pass |
+| [workflows/](workflows/README.md) | Roll-call, dispatch and box-health workflows, plus a simulated radio | Run on hardware with Cardputers |
+| [bridge/](bridge/README.md) | Radio bridge: owns the gateway T3, `send_text` with ack, inbound text to the workflows | Running on the Beelink with the gateway T3 |
+| [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Uno prototype works over the mesh; not yet run against the gateway |
+| [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Running on the Beelink |
 
 Design notes: [accessibility/](accessibility/README.md). Reference:
 [hardware](docs/hardware.md), [protocol](docs/protocol.md),
