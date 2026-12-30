@@ -4,7 +4,7 @@ Off-grid community emergency communications. Meshtastic LoRa radios carry short
 text; Temporal workflows on a gateway machine run the multi-step processes on top
 (welfare roll-call, help-request dispatch).
 
-**Status:** four radios (two T3s, two Cardputers) are flashed and message each
+**Status:** five radios (two T3s, three Cardputers) are flashed and message each
 other on a private channel. The gateway runs on a Beelink with its T3, and
 roll-calls and help requests have run end to end with two Cardputers
 ([gateway/README.md](gateway/README.md#8-end-to-end-with-two-cardputers)). The
