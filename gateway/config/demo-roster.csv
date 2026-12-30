@@ -1,3 +1,4 @@
 node,role,device,household,address,people,notes,lat,lon
 !02e96640,household;volunteer,cardputer,Han Solo,Cockpit - left seat,Han,Says he has a bad feeling about this,37.775,-122.419
 !857853d0,household;volunteer;coordinator,cardputer,Leia Organa,Smuggler's hold,Leia,Will tell you what to do whether you ask or not,37.7752,-122.4185
+!06d842b4,household,box,Chewbacca,Cockpit - right seat,Co-pilot,Roars first; asks questions later,37.7751,-122.4186
