@@ -313,3 +313,10 @@ async def test_hurt_after_ok_in_a_roll_call_still_starts_a_request(env):
     assert result.statuses["h1"] == m.HURT
     assert households["!h1"]["request"] == code and drill is False
     assert dispatch.volunteer_id == "v1"
+
+
+def test_non_code_text_is_not_parsed():
+    from meshflows.router import parse
+
+    for text in ["\x00", "", "  ", "\x00 OK", "hello", "\ufffd"]:
+        assert parse(text) is None
