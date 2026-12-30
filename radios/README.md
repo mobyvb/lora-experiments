@@ -1,7 +1,7 @@
 # Radios
 
 Flash the T3s and Cardputers, put them on one private channel, and test messaging
-and range. Two T3s and two Cardputers are flashed and on one channel, `packet_logger.py` is
+and range. Two T3s and three Cardputers are flashed and on one channel, `packet_logger.py` is
 verified on real packets, and a gateway-only walk test is done. `plot_map.py` still needs a
 walk with working positions. Inventory:
 [docs/hardware.md](../docs/hardware.md).
@@ -30,8 +30,7 @@ stable (not alpha/beta) firmware version on all nodes.
 | Device | Target and notes |
 |---|---|
 | LILYGO T3 v1.6.1 | "LILYGO T-LoRa V2.1-1.6". Choose "update" if already Meshtastic, "full erase and install" if it misbehaves. |
-| Cardputer Mesh Kit | Usually already flashed: check with `meshtastic --info` and only reflash if it doesn't work. If you must, use the target matching the hardware. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in if it doesn't enumerate. |
-| Cardputer with Meshtastic preinstalled | Run `meshtastic --info` first. The flasher has a single Cardputer target. Across a large version gap use "full erase and install" (below), after `meshtastic --export-config > <file outside the repo>` since the file holds the channel key. |
+| Cardputer | The flasher has a single Cardputer target. Usually already flashed: check `meshtastic --info` and reflash only if it doesn't work or differs a lot from the others. Across a large version gap use "full erase and install" (see troubleshooting), after `meshtastic --export-config > <file outside the repo>` since the file holds the channel key. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in USB-C if it doesn't enumerate. |
 
 Verify with `meshtastic --info` (firmware version, hardware model, region).
 
@@ -53,8 +52,6 @@ Troubleshooting:
 - **`Resource busy` from the CLI:** a browser flasher tab or another program still holds the
   port. Disconnect or close it.
 - The T3 v1.6.1 has only a reset button, so the on-screen menus are unusable; use the CLI.
-- A preinstalled Cardputer may report an odd `hwModel` (seen: `HELTEC_MESH_SOLAR`) yet
-  still message normally.
 
 **Record each radio's node ID right after flashing.** `meshtastic --info` prints it
 as `!xxxxxxxx` (the `"id"` under `Owner`/`My info`); copy it into the inventory
@@ -201,7 +198,7 @@ Caveats:
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
 | T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
 | T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
-| CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Arrived with a non-stock Meshtastic build (hwModel `HELTEC_MESH_SOLAR`); reflashed with official firmware |
+| CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Walker for range tests |
 | CP-2 | Cardputer-ADV build | n/a | 2.7.22 | `!857853d0` | cp-2 | |
 | CP-3 | Cardputer-ADV build | n/a | 2.7.22 | `!857627cc` | cp-3 | |
 
@@ -209,8 +206,8 @@ Caveats:
 
 | Result | Value |
 |---|---|
-| T3 frequency variants | first T3 is the combined 868/915 board; runs as region US |
-| Cardputer to Cardputer messaging | works (cp-1, cp-2) on `mesh-lab` with `lora.channel_num 103` |
+| T3 frequency variants | both flashed T3s are the combined 868/915 board; run as region US |
+| Cardputer to Cardputer messaging | works (cp-1, cp-2, cp-3) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
 | Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were about 1 to 2 blocks in one direction and a low-lying field in another. All links direct (0 hops). Edge links were intermittent between walks. |
 | Max range, with relay | not yet measured |
