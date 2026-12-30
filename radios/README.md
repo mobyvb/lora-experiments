@@ -31,7 +31,7 @@ stable (not alpha/beta) firmware version on all nodes.
 |---|---|
 | LILYGO T3 v1.6.1 | "LILYGO T-LoRa V2.1-1.6". Choose "update" if already Meshtastic, "full erase and install" if it misbehaves. |
 | Cardputer Mesh Kit | Usually already flashed: check with `meshtastic --info` and only reflash if it doesn't work. If you must, use the target matching the hardware. Detach the Cap LoRa-1262 before flashing (M5Stack advice), then reattach. Hold G0 while plugging in if it doesn't enumerate. |
-| Cardputer with Meshtastic preinstalled | Run `meshtastic --info` first; reflash only if its version differs a lot from the others. |
+| Cardputer with Meshtastic preinstalled | Run `meshtastic --info` first. The flasher has a single Cardputer target. Across a large version gap use "full erase and install" (below), after `meshtastic --export-config > <file outside the repo>` since the file holds the channel key. |
 
 Verify with `meshtastic --info` (firmware version, hardware model, region).
 
@@ -43,6 +43,13 @@ Troubleshooting:
   esptool: download `firmware-tlora-v2-1-1_6-<version>.factory.bin` from the release zip, then
   `esptool --port <port> erase-flash` and
   `esptool --port <port> --baud 115200 write-flash 0x0 <file>`.
+- **Cardputer boot loop after an "update" across a big version gap** (log says
+  `Image length ... doesn't fit in partition length ...`): the old partition table is too
+  small for the new image. Hold G0 while plugging in USB-C and flash again with "full erase and
+  install", then restore the config (`--configure <backup>`, or the steps below).
+- **"The port is already open" in the flasher:** reload the page and close other tabs or
+  programs using the port. The log stopping at "Hard resetting via RTS pin" is normal:
+  replug the device without G0.
 - **`Resource busy` from the CLI:** a browser flasher tab or another program still holds the
   port. Disconnect or close it.
 - The T3 v1.6.1 has only a reset button, so the on-screen menus are unusable; use the CLI.
@@ -194,9 +201,9 @@ Caveats:
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
 | T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
 | T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
-| CP-1 | Cardputer (build `m5stack_cardputer`) | n/a | 2.7.4 | `!02e96640` | cp-1 | Meshtastic preinstalled; reports hwModel `HELTEC_MESH_SOLAR` |
-| CP-2 | Cardputer-ADV | n/a | 2.7.22 | `!857853d0` | cp-2 | |
-| CP-3 | Cardputer-ADV | n/a | 2.7.22 | `!857627cc` | cp-3 | |
+| CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Arrived with a non-stock Meshtastic build (hwModel `HELTEC_MESH_SOLAR`); reflashed with official firmware |
+| CP-2 | Cardputer-ADV build | n/a | 2.7.22 | `!857853d0` | cp-2 | |
+| CP-3 | Cardputer-ADV build | n/a | 2.7.22 | `!857627cc` | cp-3 | |
 
 ## Results
 
