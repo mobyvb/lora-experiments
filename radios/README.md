@@ -17,9 +17,10 @@ pip install -r requirements.txt   # installs the `meshtastic` CLI too
 
 ## 0. Check each T3 before powering it
 
-- Read the sticker/silkscreen on each board and module: 868 or 915 (and the
-  antenna label). Only 915 is legal for region US. Do not use an 868 board as US:
-  park it, or bench it with region `EU_868` (it can't talk to the 915 nodes).
+- Stickers don't settle the band: these T3s print both 868 and 915, and the region is
+  a firmware setting (`lora.region US`). Check the antenna's band label and confirm with
+  a real link test: a board that can't hear the others at a few metres on `US` is the
+  suspect, not the label.
 - **Always screw the antenna on before connecting USB or battery.**
 
 ## 1. Flash
