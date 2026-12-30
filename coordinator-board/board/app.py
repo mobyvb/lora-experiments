@@ -61,27 +61,32 @@ def build_requests(requests: list[m.HelpRequest], now: datetime) -> list[dict]:
     """Order help requests by urgency then newest, dropping old finished ones."""
     order = list(REQUEST_WORDS)
     shown = [
-        r for r in requests if r.status != m.COMPLETED or now - r.started_at <= DONE_VISIBLE
+        r
+        for r in requests
+        if r.status != m.COMPLETED or now - (r.closed_at or r.started_at) <= DONE_VISIBLE
     ]
     shown.sort(key=lambda r: r.started_at, reverse=True)
     shown.sort(key=lambda r: order.index(r.status if r.status in REQUEST_WORDS else m.UNKNOWN))
     result = []
     for r in shown:
         status = r.status if r.status in REQUEST_WORDS else m.UNKNOWN
-        result.append(
-            asdict(r)
-            | {
-                "status": status,
-                "word": REQUEST_WORDS[status],
-                "started_at": r.started_at.isoformat(),
-            }
-        )
+        times = {
+            k: v.isoformat() if v else None
+            for k, v in (
+                ("started_at", r.started_at),
+                ("assigned_at", r.assigned_at),
+                ("closed_at", r.closed_at),
+            )
+        }
+        result.append(asdict(r) | times | {"status": status, "word": REQUEST_WORDS[status]})
     return result
 
 
 def build_board(roster: list[m.Household], snap: m.Snapshot, now: datetime) -> dict:
     """Turn a snapshot into the JSON the page renders."""
     tiles, problems = [], []
+    requests = build_requests(snap.requests, now)
+    listed = {r["code"] for r in requests}
     for h in roster:
         status = snap.statuses.get(h.node) or m.HouseholdStatus(h.node)
         health = snap.health.get(h.node)
@@ -109,6 +114,7 @@ def build_board(roster: list[m.Household], snap: m.Snapshot, now: datetime) -> d
                 "last_press": status.last_press.isoformat() if status.last_press else None,
                 "help": status.help,
                 "visited": status.visited,
+                "request": status.request if status.request in listed else None,
             }
         )
     counts = Counter(t["state"] for t in tiles)
@@ -124,7 +130,7 @@ def build_board(roster: list[m.Household], snap: m.Snapshot, now: datetime) -> d
         "health": problems,
         "health_known": bool(snap.health),
         "notices": snap.notices,
-        "requests": build_requests(snap.requests, now),
+        "requests": requests,
         "requests_known": snap.requests_known,
     }
 
@@ -138,7 +144,7 @@ def _unreachable() -> JSONResponse:
     return _message("Can't reach the gateway", 503)
 
 
-def create_app(backend: Backend, roster: list[m.Household], backend_name: str) -> FastAPI:
+def create_app(backend: Backend, roster: m.RosterFile, backend_name: str) -> FastAPI:
     """Build the web app around a backend."""
     app = FastAPI(title="Coordinator board")
 
@@ -156,11 +162,15 @@ def create_app(backend: Backend, roster: list[m.Household], backend_name: str) -
 
     @app.get("/api/board")
     async def board():
+        households = roster.households()
         try:
-            snap = await backend.snapshot(roster)
+            snap = await backend.snapshot(households)
         except Exception:
             return _unreachable()
-        return build_board(roster, snap, datetime.now(timezone.utc)) | {"backend": backend_name}
+        if roster.stale:
+            snap.notices.append("Couldn't read the roster file; showing the last good one.")
+        now = datetime.now(timezone.utc)
+        return build_board(households, snap, now) | {"backend": backend_name}
 
     @app.post("/api/rollcall")
     async def rollcall(req: RollCallRequest):
@@ -172,7 +182,7 @@ def create_app(backend: Backend, roster: list[m.Household], backend_name: str) -
 
     @app.post("/api/visited")
     async def visited(req: VisitedRequest):
-        if req.node not in {h.node for h in roster}:
+        if req.node not in {h.node for h in roster.households()}:
             return _message("That household isn't on the list.", 404)
         return await act(backend.mark_visited(req.node))
 

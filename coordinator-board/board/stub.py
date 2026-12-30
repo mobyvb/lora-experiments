@@ -35,10 +35,13 @@ class StubBackend:
     def __init__(self) -> None:
         self._runs = 0
         now = datetime.now(timezone.utc)
+        ago = lambda minutes: now - timedelta(minutes=minutes)
         self.requests = [
-            m.HelpRequest("3f2a", m.PENDING, None, now - timedelta(minutes=3)),
-            m.HelpRequest("9c10", m.ASSIGNED, "v1", now - timedelta(minutes=18)),
-            m.HelpRequest("b7e4", m.UNASSIGNED, None, now - timedelta(minutes=50)),
+            m.HelpRequest("3f2a", m.PENDING, None, ago(3)),
+            m.HelpRequest(
+                "9c10", m.ASSIGNED, "v1", ago(18), volunteer_name="Ana", assigned_at=ago(16)
+            ),
+            m.HelpRequest("b7e4", m.UNASSIGNED, None, ago(50), closed_at=ago(48)),
         ]
         self._begin(now - timedelta(minutes=25), drill=False)
 
@@ -58,14 +61,25 @@ class StubBackend:
         elif script.state == m.NO_ANSWER:
             if elapsed >= NO_ANSWER_SECONDS:
                 status.state = m.NO_ANSWER
-                if not self._drill:
-                    status.help = "Volunteer asked to check"
         elif elapsed >= script.press:
             status.state = script.state
             status.last_press = self._started + timedelta(seconds=script.press)
-            if not self._drill and script.help_at and elapsed >= script.help_at:
-                status.help = "Help coming: Ana"
         return status
+
+    def _request(
+        self, code: str, status: m.HouseholdStatus, script: Script, elapsed: float
+    ) -> m.HelpRequest | None:
+        if self._drill or status.state not in (m.HELP, m.HURT, m.NO_ANSWER):
+            return None
+        silent = status.state == m.NO_ANSWER
+        at = status.last_press or self._started + timedelta(seconds=NO_ANSWER_SECONDS)
+        request = m.HelpRequest(
+            code, m.PENDING, None, at, node=status.node, kind=m.SILENT if silent else status.state
+        )
+        if script.help_at and elapsed >= script.help_at:
+            request.status, request.volunteer, request.volunteer_name = m.ASSIGNED, "v1", "Ana"
+            request.assigned_at = self._started + timedelta(seconds=script.help_at)
+        return request
 
     async def snapshot(self, roster: list[m.Household]) -> m.Snapshot:
         """Return the scripted state for this moment."""
@@ -82,8 +96,11 @@ class StubBackend:
         )
         for i, h in enumerate(roster):
             script = SCRIPTS[i % len(SCRIPTS)]
-            snap.statuses[h.node] = self._status(h.node, script, elapsed)
+            status = snap.statuses[h.node] = self._status(h.node, script, elapsed)
             snap.health[h.node] = m.Health(h.node, now - script.heard_ago, script.battery)
+            if request := self._request(f"a{i:03x}", status, script, elapsed):
+                snap.requests.append(request)
+        m.apply_requests(snap)
         return snap
 
     async def start_roll_call(self, drill: bool) -> str:

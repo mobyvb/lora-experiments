@@ -33,48 +33,36 @@ def roll_call_id(now: float) -> str:
 ROLLCALL_WORKFLOW = "RollCallWorkflow"
 ROLLCALL_ID = "rollcall-active"
 TASK_QUEUE = "mesh-workflows"
-TALLY_QUERY = "tally"
-DETAILS_QUERY = "details"  # household id -> free text sent with HELP or HURT
+DETAILS_QUERY = "details"  # node -> free text sent with HELP or HURT
 DISPATCH_WORKFLOW = "DispatchRequestWorkflow"
 DISPATCH_STATUS_QUERY = "status"
 REQUEST_WINDOW = timedelta(hours=24)
 REQUEST_LIMIT = 50
-DRILL_INPUT_FIELD = None  # RollCallInput field that makes a run a drill
+DRILL_INPUT_FIELD = "drill"  # RollCallInput field that makes a run a drill
+DRILL_MEMO = "drill"  # set on start, as no query says whether a run is a drill
 VISITED_SIGNAL = None  # signal recording a coordinator visit
-HOUSEHOLDS_QUERY = None  # per-household query with last-press time and help status
+HOUSEHOLDS_QUERY = "households"  # node -> status, last_press_code, last_press_at, request
+HEALTH_ID = "box-health"
+HEALTH_QUERY = "boxes"  # node -> last_heard (epoch seconds), battery
 
 CONNECT_TIMEOUT = 5
 RPC_TIMEOUT = timedelta(seconds=3)
 
-# tally value -> (tile state, help line)
-TALLY = {
+# household status -> (tile state, help line once there is a request)
+STATUSES = {
     "PENDING": (m.WAITING, None),
     "OK": (m.OK, None),
     "HELP": (m.HELP, "Volunteer told"),
     "HURT": (m.HURT, "Volunteer told"),
     "ESCALATED": (m.NO_ANSWER, "Volunteer asked to check"),
-}
-
-REQUEST_LINES = {
-    m.PENDING: "Finding a volunteer",
-    m.UNASSIGNED: "No volunteer found",
-    m.ASSIGNED: "Volunteer on the way",
-    m.STALE: "Volunteer on the way",
+    "NO_ANSWER": (m.NO_ANSWER, None),
 }
 
 log = logging.getLogger(__name__)
 
 
-def apply_requests(snap: m.Snapshot) -> None:
-    """Show open help requests on the requester's card, whatever the roll-call says."""
-    for r in snap.requests:
-        status = snap.statuses.get(r.node or "")
-        line = REQUEST_LINES.get(r.status)
-        if status is None or line is None:
-            continue
-        if status.state != m.HURT:
-            status.state = m.HURT if r.kind == m.HURT else m.HELP
-        status.help = f"{line}: {r.detail}" if r.detail else line
+def _parse_time(value: str | None) -> datetime | None:
+    return datetime.fromisoformat(value) if value else None
 
 
 class TemporalBackend:
@@ -107,14 +95,14 @@ class TemporalBackend:
             raise
 
     async def snapshot(self, roster: list[m.Household]) -> m.Snapshot:
-        """Return the roll-call tally and help requests; box health is not available."""
-        snap = m.Snapshot(
-            statuses={h.node: m.HouseholdStatus(h.node) for h in roster},
-            notices=["Press times and box health aren't available from the gateway yet."],
+        """Return the roll-call, help requests and box health."""
+        snap = m.Snapshot(statuses={h.node: m.HouseholdStatus(h.node) for h in roster})
+        await self._connect()
+        # Concurrent, so a missing worker costs one timeout rather than one per source.
+        await asyncio.gather(
+            self._add_roll_call(snap, roster), self._add_requests(snap), self._add_health(snap)
         )
-        await self._add_roll_call(snap, roster)
-        await self._add_requests(snap)
-        apply_requests(snap)
+        m.apply_requests(snap)
         return snap
 
     async def _add_roll_call(self, snap: m.Snapshot, roster: list[m.Household]) -> None:
@@ -124,27 +112,50 @@ class TemporalBackend:
         snap.roll_call = m.RollCall(
             active=desc.status == WorkflowExecutionStatus.RUNNING,
             roll_call_id=desc.run_id,
+            drill=bool((await desc.memo()).get(DRILL_MEMO)),
             started_at=desc.start_time,
         )
         # Pinned to the described run so a new roll-call can't mix in.
         handle = self._client.get_workflow_handle(ROLLCALL_ID, run_id=desc.run_id)
         try:
-            tally = await handle.query(TALLY_QUERY, rpc_timeout=RPC_TIMEOUT)
+            households = await handle.query(HOUSEHOLDS_QUERY, rpc_timeout=RPC_TIMEOUT)
         except Exception:
-            log.warning("tally query failed", exc_info=True)
+            log.warning("households query failed", exc_info=True)
             snap.notices.append("The gateway didn't answer. Is the workflow worker running?")
             return
         try:
             details = await handle.query(DETAILS_QUERY, rpc_timeout=RPC_TIMEOUT)
         except Exception:
-            details = {}  # a worker without the query still shows the tally
+            details = {}  # a worker without the query still shows the statuses
         visited = self._load_visited().get(desc.run_id, [])
         for h in roster:
             status = snap.statuses[h.node]
-            status.state, status.help = TALLY.get(tally.get(h.household_id), (m.NONE, None))
-            if status.help and details.get(h.household_id):
-                status.help = f"{status.help}: {details[h.household_id][:80]}"
+            entry = households.get(h.node, {})
+            status.state, line = STATUSES.get(entry.get("status"), (m.NONE, None))
+            status.last_press = _parse_time(entry.get("last_press_at"))
+            status.request = entry.get("request") or None
+            line = line if status.request else None
+            detail = details.get(h.node, "")[:80]
+            status.help = f"{line}: {detail}" if line and detail else line or detail or None
             status.visited = h.node in visited
+
+    async def _add_health(self, snap: m.Snapshot) -> None:
+        handle = self._client.get_workflow_handle(HEALTH_ID)
+        try:
+            boxes = await handle.query(HEALTH_QUERY, rpc_timeout=RPC_TIMEOUT)
+        except Exception as e:
+            # Not found only means no box has been heard yet.
+            if not (isinstance(e, RPCError) and e.status == RPCStatusCode.NOT_FOUND):
+                log.warning("box health query failed", exc_info=True)
+                snap.notices.append("Couldn't read box health from the gateway.")
+            return
+        for node, box in boxes.items():
+            heard = box.get("last_heard")
+            snap.health[node] = m.Health(
+                node,
+                datetime.fromtimestamp(heard, timezone.utc) if heard else None,
+                box.get("battery"),
+            )
 
     async def _add_requests(self, snap: m.Snapshot) -> None:
         since = max(datetime.now(timezone.utc) - REQUEST_WINDOW, self._reset_at())
@@ -175,20 +186,18 @@ class TemporalBackend:
         request.node = result.get("node") or None
         request.kind = result.get("kind") or None
         request.detail = result.get("detail") or ""
+        request.volunteer_name = result.get("volunteer_name") or None
+        request.assigned_at = _parse_time(result.get("assigned_at"))
+        request.closed_at = _parse_time(result.get("closed_at"))
         # A terminated or failed run still answers with its last status.
         if run.status in (WorkflowExecutionStatus.RUNNING, WorkflowExecutionStatus.COMPLETED):
             request.status = result.get("status", m.UNKNOWN)
         return request
 
     async def start_roll_call(self, drill: bool) -> str:
-        """Start a real roll-call; drills are refused until the workflow has them."""
+        """Start a roll-call or a drill."""
         arg = {"roll_call_id": roll_call_id(time.time())}
         if drill:
-            # A drill without the flag would be a real roll-call and page volunteers.
-            if DRILL_INPUT_FIELD is None:
-                raise ActionError(
-                    "Drills aren't set up on the gateway yet. Ask the network operator."
-                )
             arg[DRILL_INPUT_FIELD] = True
         client = await self._connect()
         try:
@@ -197,6 +206,7 @@ class TemporalBackend:
                 arg,
                 id=ROLLCALL_ID,
                 task_queue=self._task_queue,
+                memo={DRILL_MEMO: drill},
                 rpc_timeout=RPC_TIMEOUT,
             )
         except WorkflowAlreadyStartedError:

@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -7,17 +6,15 @@ from fastapi.testclient import TestClient
 
 from board import model as m
 from board.app import create_app
-from board.backend import ActionError
-from board.model import load_roster
+from board.model import RosterFile
 from board.stub import StubBackend
-from board.temporal_backend import TemporalBackend
 
 ROSTER = Path(__file__).resolve().parent.parent / "roster.example.csv"
 
 
 @pytest.fixture
 def client():
-    return TestClient(create_app(StubBackend(), load_roster(ROSTER), "stub"))
+    return TestClient(create_app(StubBackend(), RosterFile(ROSTER), "stub"))
 
 
 def test_board_has_a_tile_with_a_word_per_household(client):
@@ -63,16 +60,10 @@ def test_requests_are_sorted_and_old_done_ones_hidden():
             ("none", m.UNASSIGNED, 600),
         ]
     ]
-    client = TestClient(create_app(backend, load_roster(ROSTER), "stub"))
+    client = TestClient(create_app(backend, RosterFile(ROSTER), "stub"))
+    client.post("/api/rollcall", json={"drill": True})  # a drill adds no requests of its own
     codes = [r["code"] for r in client.get("/api/board").json()["requests"]]
     assert codes == ["none", "new-", "old-", "asgn", "stal", "done"]
-
-
-def test_temporal_drill_is_refused_without_connecting(tmp_path):
-    backend = TemporalBackend("localhost:1", "default", str(tmp_path / "state.json"))
-    with pytest.raises(ActionError):
-        asyncio.run(backend.start_roll_call(drill=True))
-    assert backend._client is None
 
 
 def test_reset_restores_the_starting_state(client):
@@ -83,14 +74,64 @@ def test_reset_restores_the_starting_state(client):
 
 
 def test_open_request_shows_on_the_requesters_card():
-    from board.temporal_backend import apply_requests
-
     now = datetime.now(timezone.utc)
-    snap = m.Snapshot(statuses={"!h1": m.HouseholdStatus("!h1", m.OK), "!h2": m.HouseholdStatus("!h2")})
+    snap = m.Snapshot(
+        statuses={
+            "!h1": m.HouseholdStatus("!h1", m.OK),
+            "!h2": m.HouseholdStatus("!h2"),
+            "!h3": m.HouseholdStatus("!h3", m.NO_ANSWER),
+        }
+    )
     snap.requests = [
         m.HelpRequest("a", m.PENDING, None, now, node="!h1", kind="HELP", detail="water"),
         m.HelpRequest("b", m.COMPLETED, "v1", now, node="!h2", kind="HURT"),
+        m.HelpRequest("c", m.ASSIGNED, "v1", now, node="!h3", kind="SILENT", volunteer_name="Ana"),
     ]
-    apply_requests(snap)
-    assert (snap.statuses["!h1"].state, snap.statuses["!h1"].help) == (m.HELP, "Finding a volunteer: water")
-    assert snap.statuses["!h2"].state == m.NONE
+    m.apply_requests(snap)
+    first, second, third = (snap.statuses[n] for n in ("!h1", "!h2", "!h3"))
+    assert (first.state, first.help, first.request) == (m.HELP, "Finding a volunteer: water", "a")
+    assert (second.state, second.request) == (m.NONE, None)
+    assert (third.state, third.help, third.request) == (m.NO_ANSWER, "Help coming from Ana", "c")
+
+
+def test_stub_tiles_link_to_listed_requests(client):
+    board = client.get("/api/board").json()
+    linked = {t["request"] for t in board["tiles"]} - {None}
+    assert len(linked) == 3
+    assert linked <= {r["code"] for r in board["requests"]}
+
+
+def test_stub_drill_ends_in_no_answer_without_requests():
+    backend = StubBackend()
+    backend._begin(datetime.now(timezone.utc) - timedelta(minutes=5), drill=True)
+    client = TestClient(create_app(backend, RosterFile(ROSTER), "stub"))
+    board = client.get("/api/board").json()
+    assert board["tiles"][3]["state"] == m.NO_ANSWER
+    assert not any(t["request"] or t["help"] for t in board["tiles"])
+
+
+HEADER = "node,role,device,household,address,people,notes,lat,lon\n"
+
+
+def test_roster_keeps_only_households(tmp_path):
+    path = tmp_path / "roster.csv"
+    path.write_text(
+        HEADER
+        + "!a,household;volunteer,box,Ng,1 Elm,Kim,,0,0\n"
+        + "!b,volunteer;coordinator,cardputer,,,Ana,,0,0\n"
+        + "!c,Household,box,,2 Elm,Lee,,,\n"
+    )
+    assert [(h.node, h.name) for h in m.load_roster(path)] == [("!a", "Ng"), ("!c", "Lee")]
+
+
+def test_roster_reloads_on_change_and_keeps_the_last_good_one(tmp_path):
+    path = tmp_path / "roster.csv"
+    path.write_text(HEADER + "!a,household,box,Ng,,,,,\n")
+    roster = RosterFile(path)
+    client = TestClient(create_app(StubBackend(), roster, "stub"))
+    path.write_text(HEADER + "!a,household,box,Ng,,,,,\n!b,household,box,Diaz,,,,,\n")
+    assert [t["name"] for t in client.get("/api/board").json()["tiles"]] == ["Ng", "Diaz"]
+    path.write_text("")
+    board = client.get("/api/board").json()
+    assert len(board["tiles"]) == 2
+    assert any("roster" in n for n in board["notices"])

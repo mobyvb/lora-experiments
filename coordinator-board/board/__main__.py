@@ -5,7 +5,7 @@ import uvicorn
 
 from board.app import create_app
 from board.backend import make_backend
-from board.model import load_roster
+from board.model import RosterFile
 
 DEFAULT_ROSTER = Path(__file__).resolve().parent.parent / "roster.example.csv"
 
@@ -21,7 +21,7 @@ def main() -> None:
         state_path=env("BOARD_STATE", "board-state.json"),
         task_queue=env("WORKFLOW_TASK_QUEUE"),
     )
-    roster = load_roster(env("BOARD_ROSTER", DEFAULT_ROSTER))
+    roster = RosterFile(env("BOARD_ROSTER", DEFAULT_ROSTER))
     uvicorn.run(
         create_app(backend, roster, name),
         host=env("BOARD_HOST", "0.0.0.0"),

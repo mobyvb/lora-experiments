@@ -47,18 +47,33 @@ Then open `http://<mini-pc-ip>:8080` from a phone on the gateway's Wi-Fi.
 | `BOARD_BACKEND` | `stub` (`temporal` in the launcher) | where data comes from |
 | `COORDINATOR_PORT` / `BOARD_PORT` | 8080 | port |
 | `BOARD_HOST` | 0.0.0.0 | listen address |
-| `BOARD_ROSTER` | `roster.example.csv` here | households |
+| `BOARD_ROSTER` | `roster.example.csv` here | roster CSV |
 | `BOARD_STATE` | `board-state.json` (launcher: `/opt/mesh/coordinator-board-state.json`) | visited marks |
 | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE` | localhost:7233, default, mesh-workflows | Temporal |
 
 ## Roster
 
-Columns: `node,household_id,name,address,people,notes`. `household_id`
-must match the workflows roster id (the roll-call tally is keyed by it).
+One CSV keyed by node ID, shared with the workflows (`/opt/mesh/roster.csv` on the
+gateway): `node,role,device,household,address,people,notes,lat,lon`. The board shows
+a tile for each node with the `household` role (join several roles with `;`), named
+from `household`. It re-reads the file when it changes.
 
 `roster.example.csv` holds a sample crew (the Millennium Falcon). For real ones, copy it to
 `roster.csv` (ignored by git) and set `BOARD_ROSTER` to that file; on the gateway,
-add it to `/etc/mesh/mesh.env`. Never commit a real roster.
+set it in `/etc/mesh/mesh.env`. Never commit a real roster.
 
-All workflow names, queries and the features not built yet are in the
-constants at the top of `board/temporal_backend.py`.
+## Data sources (Temporal backend)
+
+| Shown | Source |
+|---|---|
+| Roll-call state and drill flag | `rollcall-active` description and memo |
+| Tiles: status, last press, linked request | `households` and `details` queries on the roll-call |
+| Help requests | `status` query on each `DispatchRequestWorkflow` from the last day |
+| Box problems | `boxes` query on `box-health` |
+| Visited marks | `BOARD_STATE` file |
+
+A drill never pages volunteers; a silent household ends as NO ANSWER. A drill
+started outside the board is not labelled as one.
+
+Workflow names and queries are in the constants at the top of
+`board/temporal_backend.py`.

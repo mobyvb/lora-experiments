@@ -122,6 +122,8 @@
   .notes { font-size: 1rem; }
   .help { font-weight: 800; }
   .tile button, .tile .badge { margin-top: auto; }
+  .tile a { color: inherit; font-weight: 800; }
+  .tile a:focus-visible { outline: 4px solid var(--s-fg); outline-offset: 3px; }
   .tile p:last-of-type { margin-bottom: var(--s3); }
   .tile button { min-height: 60px; background: #fff; color: #000; border-color: #000; }
   .tile button:focus-visible { outline-color: var(--s-fg); }
@@ -205,7 +207,7 @@
           <li><span class="HELP"><span aria-hidden="true">!</span> NEEDS HELP</span> They need help, but it is not urgent.</li>
           <li><span class="HURT"><span aria-hidden="true">✚</span> INJURED</span> Someone is hurt.</li>
           <li><span class="WAITING"><span aria-hidden="true">…</span> NO ANSWER YET</span> Waiting for them to press a button.</li>
-          <li><span class="NO_ANSWER"><span aria-hidden="true">?</span> NO ANSWER</span> They didn't answer. A volunteer was asked to check.</li>
+          <li><span class="NO_ANSWER"><span aria-hidden="true">?</span> NO ANSWER</span> They didn't answer. Except in a drill, a volunteer is asked to check.</li>
           <li><span class="SILENT"><span aria-hidden="true">✕</span> BOX SILENT</span> We haven't heard from their box in over 6 hours.</li>
           <li><span class="NONE"><span aria-hidden="true">○</span> NOT CHECKED</span> Not part of the latest roll-call.</li>
         </ul>
@@ -264,7 +266,7 @@
     <h2>Help requests</h2>
     <div class="tip">
       <button type="button" class="info" aria-label="What is Help requests?" aria-expanded="false" aria-describedby="tip-requests"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-requests" role="tooltip" hidden><div>Help asked for outside a roll-call, and whether a volunteer is on the way.</div></div>
+      <div class="bubble" id="tip-requests" role="tooltip" hidden><div>Help asked for, or checks on people who didn't answer a roll-call, and whether a volunteer is on the way.</div></div>
     </div>
   </div>
   <div id="rows"></div>
@@ -339,12 +341,20 @@ function tile(t, now) {
   card.append(who, word, el("p", t.people), el("p", t.notes, "notes"));
   card.append(el("p", t.last_press ? `Last press ${time(t.last_press)} (${ago(t.last_press, now)})` : "No press time"));
   if (t.help) card.append(el("p", t.help, "help"));
+  if (t.request) {
+    const link = el("a", `Request ${t.request}`);
+    link.href = `#req-${t.request}`;
+    link.dataset.focus = `request ${t.node}`;
+    const line = el("p");
+    line.append(link);
+    card.append(line);
+  }
   if (t.visited) {
     card.append(el("span", "✓ VISITED", "badge"));
   } else if (NEEDS_VISIT.includes(t.state)) {
     const button = el("button", "Mark visited");
     button.type = "button";
-    button.dataset.node = t.node;
+    button.dataset.focus = `visit ${t.node}`;
     button.setAttribute("aria-label", `Mark visited: ${t.name}`);
     button.onclick = () => post("/api/visited", { node: t.node }, button);
     card.append(button);
@@ -354,8 +364,11 @@ function tile(t, now) {
 
 function requestRow(r) {
   const row = el("div", "", `request req-${r.status}`);
+  row.id = `req-${r.code}`;
   let detail = `Request ${r.code} · started ${time(r.started_at)}`;
-  if (r.volunteer) detail += ` · volunteer ${r.volunteer}`;
+  if (r.volunteer) detail += ` · volunteer ${r.volunteer_name || r.volunteer}`;
+  if (r.assigned_at) detail += ` · assigned ${time(r.assigned_at)}`;
+  if (r.status === "COMPLETED" && r.closed_at) detail += ` · closed ${time(r.closed_at)}`;
   row.append(el("span", r.word, "word"), el("span", detail));
   return row;
 }
@@ -386,9 +399,9 @@ function render(board) {
   $("rows").replaceChildren(...rows);
   $("requests").hidden = false;
 
-  const focused = document.activeElement?.dataset?.node;
+  const focused = document.activeElement?.dataset?.focus;
   $("tiles").replaceChildren(...board.tiles.map(t => tile(t, board.updated_at)));
-  if (focused) document.querySelector(`button[data-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 
   $("notices").replaceChildren(el("p", "For the network operator"), ...board.notices.map(n => el("p", n)));
   $("notices").hidden = !board.notices.length;
