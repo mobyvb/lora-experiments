@@ -21,6 +21,7 @@
 | Confirmed | A silent household, HELP or HURT in a roll-call starts a `DispatchRequestWorkflow` |
 | Confirmed | Message codes and replies as in [protocol.md](protocol.md) |
 | Confirmed | The Help Box accepts text from any sender; it does not check for `GW1` |
+| Confirmed | Volunteers on Cardputers reply with a bare `Y`, `N` or `DONE`; the gateway matches it to the request waiting on them and asks for a code only when several are open |
 | Confirmed | The INJURED button sends the wire code HURT (shorter on air) |
 | Confirmed | The T3s are the combined 868/915 board, run as region US |
 | Confirmed | All Cardputers run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) |
