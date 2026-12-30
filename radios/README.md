@@ -74,9 +74,8 @@ meshtastic --set-owner "t3-gw"                 # and --set-owner-short
 
 Names: `t3-gw`, `t3-relay`, `t3-help`, `t3-spare`, `cp-1`, `cp-2`, `cp-3`.
 
-**Proposed, not confirmed:** fix the gateway T3's short name to `GW1` so Help
-Boxes can recognise it. Short names are 4 characters max; other nodes need
-distinct ones.
+The gateway T3's short name is fixed to `GW1` so Help Boxes can recognise it. Short
+names are 4 characters max; other nodes need distinct ones.
 
 ```bash
 meshtastic --port <gateway T3> --set-owner-short GW1
