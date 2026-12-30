@@ -149,11 +149,15 @@ D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
 
 ## 8. End-to-end with two Cardputers
 `setup.sh` installs a demo roster: Han Solo is CP-1 (`!02e96640`), Leia Organa
-is CP-2 (`!857853d0`), Luke Skywalker is CP-3 (`!857627cc`), and Chewbacca is the Help Box T3
-(`!06d842b4`). Han and Leia are
-volunteers and CP-2 is the coordinator. The workflows and the board share one roster, `/opt/mesh/roster.csv`; edit it for
-other nodes (columns in `workflows/meshflows/roster.py`). `setup.sh` keeps an
-existing roster in the current format and moves an old-format one to
+is CP-2 (`!857853d0`), Luke Skywalker is CP-3 (`!857627cc`), and Chewbacca is
+the Help Box T3 (`!06d842b4`). Han and Leia are volunteers and CP-2 is the
+coordinator. The workflows and the board share one roster,
+`/opt/mesh/roster.csv` (columns in `workflows/meshflows/roster.py`).
+
+To change the crew, edit `gateway/config/demo-roster.csv`, `git pull` on the
+mini PC, and run `./gateway/scripts/install-roster.sh`. It replaces the roster
+(old copy kept as `roster.csv.bak`) and restarts the services. `setup.sh` keeps
+an existing current-format roster and moves an old-format one to
 `roster.csv.bak`. An existing `/etc/mesh/mesh.env` needs this line, then a
 `git pull` and `sudo ./scripts/setup.sh`:
 ```
