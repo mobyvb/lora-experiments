@@ -196,7 +196,7 @@ Caveats:
 | T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
 | CP-1 | Cardputer (build `m5stack_cardputer`) | n/a | 2.7.4 | `!02e96640` | cp-1 | Meshtastic preinstalled; reports hwModel `HELTEC_MESH_SOLAR` |
 | CP-2 | Cardputer-ADV | n/a | 2.7.22 | `!857853d0` | cp-2 | |
-| CP-3? | ? | n/a | ? | `!?` | | |
+| CP-3 | Cardputer-ADV | n/a | 2.7.22 | `!857627cc` | cp-3 | |
 
 ## Results
 
