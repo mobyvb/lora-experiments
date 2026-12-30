@@ -5,10 +5,12 @@ text; Temporal workflows on a gateway machine run the multi-step processes on to
 (welfare roll-call, help-request dispatch).
 
 **Status:** six radios (three T3s, three Cardputers) are flashed and message each
-other on a private channel. The gateway runs on a Beelink with its T3, and
-roll-calls and help requests have run end to end with two Cardputers
+other on a private channel. The gateway runs on a Beelink with its T3 and comes
+back by itself after a power cut or a replugged radio. Roll-calls and help
+requests have run end to end with two Cardputers
 ([gateway/README.md](gateway/README.md#8-end-to-end-with-two-cardputers)). The
-Help Box has not run on hardware yet.
+Help Box prototype works over the mesh on a breadboard but has not run against
+the gateway yet.
 
 ## Why Temporal
 

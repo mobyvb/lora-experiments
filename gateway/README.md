@@ -2,9 +2,8 @@
 
 Status: runs on the author's Beelink: `setup.sh`, the four services, LAN access
 to the Temporal UI and coordinator board, the clean-reboot test (A), the
-no-internet test (C), and the T3 on `/dev/t3-gw1` via `--by-serial`. Not yet
-run with the BIOS setting below: the power-pull test (B). Not yet run: the T3
-replug/reboot check (D).
+no-internet test (C), the power-pull test (B), and the T3 on `/dev/t3-gw1` via
+`--by-serial`, including the replug/reboot check (D).
 
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
