@@ -4,7 +4,7 @@ Off-grid community emergency communications. Meshtastic LoRa radios carry short
 text; Temporal workflows on a gateway machine run the multi-step processes on top
 (welfare roll-call, help-request dispatch).
 
-**Status:** five radios (two T3s, three Cardputers) are flashed and message each
+**Status:** six radios (three T3s, three Cardputers) are flashed and message each
 other on a private channel. The gateway runs on a Beelink with its T3, and
 roll-calls and help requests have run end to end with two Cardputers
 ([gateway/README.md](gateway/README.md#8-end-to-end-with-two-cardputers)). The
@@ -22,6 +22,11 @@ escalation.
 It is overkill for forwarding telemetry, simple reactive rules or single-message
 reliability. On a single gateway box it survives crashes and reboots, not a dead
 disk.
+
+In practice: a roll-call was started while the gateway T3 was unplugged, so its
+send step kept retrying. The Beelink was then power-cycled. Once it was back up,
+the roll-call resumed by itself and all three Cardputers got their ping, with no
+manual restart.
 
 ## Architecture
 
