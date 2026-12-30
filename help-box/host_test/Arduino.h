@@ -27,7 +27,7 @@ extern int pins[32];
 inline uint32_t millis(){ timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (uint32_t)(t.tv_sec*1000+t.tv_nsec/1000000); }
 inline int digitalRead(int p){return pins[p];}
 extern int ledG, ledR;
-inline void digitalWrite(int p,int v){ if(p==7) ledR=v; } inline void analogWrite(int p,int v){ if(p==6) ledG=v; } inline void pinMode(int,int){}
+inline void digitalWrite(int p,int v){ if(p==7) ledR=v; } inline void analogWrite(int p,int v){ if(p==13) ledG=v; } inline void pinMode(int,int){}
 struct Port { int fd=-1; std::string in;
   void begin(long){}
   void pump(){ char b[256]; ssize_t n; while((n=::read(fd,b,sizeof b))>0) in.append(b,n); }

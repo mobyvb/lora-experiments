@@ -3,19 +3,13 @@
 #include "protocol.h"
 
 // ---------------- Config ----------------
-#define SOUND_NONE 0
-#define SOUND_PIEZO 1 // active piezo on BUZZER_PIN
-#define SOUND_MIDI 2  // MIDI OUT on D1; takes over Serial, so no debug log
-
-#define SOUND_MODE SOUND_MIDI
-#define MIDI_CHANNEL 1     // 1..16
-#define BUZZER_PIN -1      // -1 = none; HIGH = sound
+#define BUZZER_PIN 8       // active buzzer through ~100 ohm; HIGH = sound, -1 = none
 #define BTN_OK_PIN 2
 #define BTN_HELP_PIN 3
 #define BTN_HURT_PIN 4
-#define LED_GREEN_PIN 6
-#define LED_RED_PIN 7
-#define LED_ACTIVE_LOW true
+#define LED_GREEN_PIN 13   // the Uno's built-in L LED
+#define LED_RED_PIN -1     // -1 = none; red states then show on the green LED
+#define LED_ACTIVE_LOW false
 #define LINK_RX_PIN 11     // from T3 IO4
 #define LINK_TX_PIN 12     // to T3 IO34 through a divider
 #define LINK_BAUD 9600
@@ -32,11 +26,6 @@ const uint32_t LINE_QUIET_MS = 300;
 const uint32_t ACK_SHOW_MS = 10000;
 const uint32_t ROLL_CALL_SOUND_MS = 30000;
 const uint8_t LINE_MAX_LEN = 63;
-
-#if SOUND_MODE == SOUND_MIDI && LINK_OVER_USB
-#error "SOUND_MIDI and LINK_OVER_USB both need Serial; pick one"
-#endif
-#define DEBUG_LOG (SOUND_MODE != SOUND_MIDI)
 
 #if PIXEL_COUNT > 0
 #include <Adafruit_NeoPixel.h>
@@ -97,26 +86,24 @@ struct Button {
   uint32_t changedMs;
 };
 
-struct Note {
-  uint8_t note; // MIDI note number; 0 = rest
-  uint8_t velocity;
+struct Beep {
   uint16_t onMs;
   uint16_t offMs;
 };
 
 struct Player {
-  const Note *next;
-  Note current;
+  const Beep *next;
+  Beep current;
   uint8_t stepsLeft;
   bool sounding;
   uint32_t changedMs;
 };
 
-const Note SOUND_BOOT[] PROGMEM = {{60, 90, 200, 0}};
-const Note SOUND_ROLL_CALL[] PROGMEM = {{76, 100, 250, 50}, {72, 100, 400, 0}};
-const Note SOUND_DRILL[] PROGMEM = {{72, 40, 120, 0}};
-const Note SOUND_ACK[] PROGMEM = {{84, 100, 80, 0}};
-const Note SOUND_FAILED[] PROGMEM = {{69, 110, 200, 200}, {69, 110, 200, 200}, {69, 110, 200, 0}};
+const Beep SOUND_BOOT[] PROGMEM = {{300, 0}};
+const Beep SOUND_ROLL_CALL[] PROGMEM = {{500, 200}, {800, 0}};
+const Beep SOUND_DRILL[] PROGMEM = {{300, 0}};
+const Beep SOUND_ACK[] PROGMEM = {{1000, 0}};
+const Beep SOUND_FAILED[] PROGMEM = {{500, 300}, {500, 300}, {500, 0}};
 #define PLAY(pattern) play(pattern, sizeof(pattern) / sizeof(pattern[0]))
 
 Box box;
@@ -145,16 +132,11 @@ uint32_t rollCallSoundMs = 0;
 
 // ---------------- Log ----------------
 void logLine(const __FlashStringHelper *what, const char *detail = "") {
-#if DEBUG_LOG
 #if LINK_OVER_USB
   Serial.print(F("# ")); // lets the simulator tell logs from messages
 #endif
   Serial.print(what);
   Serial.println(detail);
-#else
-  (void)what;
-  (void)detail;
-#endif
 }
 
 // ---------------- Protocol ----------------
@@ -499,8 +481,12 @@ uint8_t breathe(uint32_t t, uint16_t period, uint8_t peak) {
 }
 
 void writeLeds(uint8_t green, bool red) {
-  analogWrite(LED_GREEN_PIN, LED_ACTIVE_LOW ? 255 - green : green);
+#if LED_RED_PIN < 0
+  if (red) green = 255;
+#else
   digitalWrite(LED_RED_PIN, red != LED_ACTIVE_LOW ? HIGH : LOW);
+#endif
+  analogWrite(LED_GREEN_PIN, LED_ACTIVE_LOW ? 255 - green : green);
 }
 
 // Toggles faster as the hold fills.
@@ -605,7 +591,6 @@ void updatePixels(View v, uint32_t t) {
 }
 #endif
 
-#if DEBUG_LOG
 void logView(View v) {
   static const char names[][14] PROGMEM = {
       "hold",  "failed",        "sending",     "acked",   "asking",
@@ -614,16 +599,13 @@ void logView(View v) {
   strcpy_P(name, names[v]);
   logLine(F("state "), name);
 }
-#endif
 
 void updateDisplay() {
   View next = pickView(box, isHolding(), isLowBattery());
   if (next != view) {
     view = next;
     viewSinceMs = millis();
-#if DEBUG_LOG
     logView(view);
-#endif
   }
   uint32_t t = millis() - viewSinceMs;
   showLeds(view, t);
@@ -633,40 +615,19 @@ void updateDisplay() {
 }
 
 // ---------------- Sound ----------------
-void sendMidi(uint8_t status, uint8_t data1, uint8_t data2) {
-#if SOUND_MODE == SOUND_MIDI
-  Serial.write(status | (MIDI_CHANNEL - 1));
-  Serial.write(data1);
-  Serial.write(data2);
-#else
-  (void)status;
-  (void)data1;
-  (void)data2;
-#endif
-}
-
-void noteOn(uint8_t note, uint8_t velocity) {
-  if (note == 0) return;
-  if (SOUND_MODE == SOUND_PIEZO && BUZZER_PIN >= 0) digitalWrite(BUZZER_PIN, HIGH);
-  sendMidi(0x90, note, velocity);
-}
-
-void noteOff(uint8_t note) {
-  if (note == 0) return;
-  if (SOUND_MODE == SOUND_PIEZO && BUZZER_PIN >= 0) digitalWrite(BUZZER_PIN, LOW);
-  sendMidi(0x80, note, 0);
+void setBuzzer(bool on) {
+  if (BUZZER_PIN >= 0) digitalWrite(BUZZER_PIN, on ? HIGH : LOW);
 }
 
 void startStep() {
-  memcpy_P(&player.current, player.next++, sizeof(Note));
-  noteOn(player.current.note, player.current.velocity);
+  memcpy_P(&player.current, player.next++, sizeof(Beep));
+  setBuzzer(true);
   player.sounding = true;
   player.changedMs = millis();
 }
 
-// Replaces whatever is playing, ending its note first so none hangs.
-void play(const Note *pattern, uint8_t steps) {
-  if (player.sounding) noteOff(player.current.note);
+// Replaces whatever is playing.
+void play(const Beep *pattern, uint8_t steps) {
   player.next = pattern;
   player.stepsLeft = steps;
   startStep();
@@ -677,7 +638,7 @@ void servicePlayer() {
   uint32_t elapsed = millis() - player.changedMs;
   if (player.sounding) {
     if (elapsed < player.current.onMs) return;
-    noteOff(player.current.note);
+    setBuzzer(false);
     player.sounding = false;
     player.changedMs = millis();
   } else if (elapsed >= player.current.offMs && --player.stepsLeft > 0) {
@@ -719,9 +680,9 @@ void setup() {
     pinMode(buttons[i].pin, INPUT_PULLUP);
   }
   pinMode(LED_GREEN_PIN, OUTPUT);
-  pinMode(LED_RED_PIN, OUTPUT);
+  if (LED_RED_PIN >= 0) pinMode(LED_RED_PIN, OUTPUT);
   writeLeds(0, false);
-  if (SOUND_MODE == SOUND_PIEZO && BUZZER_PIN >= 0) pinMode(BUZZER_PIN, OUTPUT);
+  if (BUZZER_PIN >= 0) pinMode(BUZZER_PIN, OUTPUT);
   if (POWER_SENSE_PIN >= 0) pinMode(POWER_SENSE_PIN, INPUT_PULLUP);
 #if defined(ARDUINO_ARCH_RP2040)
   EEPROM.begin(256);
@@ -730,10 +691,9 @@ void setup() {
 #if LINK_OVER_USB
   Serial.begin(LINK_BAUD);
 #else
-  Serial.begin(SOUND_MODE == SOUND_MIDI ? 31250 : 115200);
+  Serial.begin(115200);
   LinkPort.begin(LINK_BAUD);
 #endif
-  sendMidi(0xB0, 123, 0); // All Notes Off, in case a reset left one hanging
 
 #if PIXEL_COUNT > 0
   strip.begin();

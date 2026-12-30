@@ -1,100 +1,66 @@
 # Help Box prototype: wiring and T3 setup
 
-Prototype hardware: SparkFun RedBoard (Uno-compatible) with the SparkFun MIDI Shield v1.5
-(three buttons, green and red LEDs, MIDI OUT), wired to a LILYGO T3 v1.6.1 running official
-Meshtastic. Alarm sounds go out of the shield's MIDI OUT to a synthesizer (`SOUND_MODE
-SOUND_MIDI`, the default). A NeoPixel strip is an optional add-on, off by default
-(`PIXEL_COUNT 0`). A piezo option (`SOUND_PIEZO`) is for the later XIAO box.
+Prototype hardware: an Arduino Uno with three push switches, its built-in LED and an active
+buzzer, wired to a LILYGO T3 v1.6.1 running official Meshtastic. Everything sits on a
+solderless breadboard. A NeoPixel strip is an optional add-on, off by default
+(`PIXEL_COUNT 0`).
 
-The RedBoard is an ATmega328P at 5 V and 16 MHz, Uno-compatible: build for "Arduino Uno".
-Depending on revision its USB chip is an FTDI FT231X or a CH340. Either way it shows up as a
-`/dev/cu.usbserial-*` port on macOS; `sim_gateway.py --list` shows which.
+A genuine Uno shows up on macOS as `/dev/cu.usbmodem*`; clones usually as
+`/dev/cu.usbserial-*`. `ls /dev/cu.*` lists both.
 
 ## Pins
 
-| RedBoard pin | Goes to | Notes |
+| Uno pin | Goes to | Notes |
 |---|---|---|
-| D2 | Shield button 1: **OK** (tap) | On the shield, active low |
-| D3 | Shield button 2: **HELP** (hold 1 s) | On the shield, active low |
-| D4 | Shield button 3: **INJURED** (hold 1 s) | On the shield, active low |
-| D6 | Shield green LED | On the shield, active low, PWM for the idle "breathing" |
-| D7 | Shield red LED | On the shield, active low |
+| D2 | **OK** switch, other leg to GND | Tap. Internal pull-up, no resistor |
+| D3 | **HELP** switch, other leg to GND | Hold 1 s |
+| D4 | **INJURED** switch, other leg to GND | Hold 1 s. Sends `HURT` |
+| D13 | Built-in **L** LED | The only light. Not PWM, so the idle "breathing" is off |
+| D7 | Red LED (optional) | Through ~330 Ω to GND; set `LED_RED_PIN 7`. Without it, red states (hold, failed) show on L |
+| D8 | Active buzzer red lead, through **100 Ω** | Black lead to GND. The buzzer draws over 20 mA on its own; the resistor keeps the pin safe |
 | D11 | T3 **IO4** (T3 TX) | SoftwareSerial RX, direct wire |
 | D12 | Divider → T3 **IO34** (T3 RX) | SoftwareSerial TX, 5 V → 3.3 V divider below |
 | GND | T3 GND | Common ground is required |
-| D1 (on the shield) | MIDI OUT socket → synth MIDI IN | Sound in `SOUND_MIDI` mode; no wiring, it's on the shield |
-| D5 | NeoPixel strip DIN, through ~330 Ω (optional) | Set `PIXEL_COUNT` to the strip's length |
-| A2 | Piezo + (optional, `SOUND_PIEZO`, active piezo) | Set `BUZZER_PIN A2`; use a transistor if it draws more than ~20 mA |
-| 5V / GND | Strip power (optional) | Keep `PIXEL_MAX_BRIGHTNESS` low: the Uno's 5 V pin can't feed a long strip at full white |
+| D5 | NeoPixel DIN through ~330 Ω (optional) | Set `PIXEL_COUNT`; up to ~8 pixels can run from the Uno's 5V pin |
 
-Button and LED pins come from SparkFun's own MIDI Shield example
-(`sparkfun/MIDI_Shield`, `Firmware/buttons-N-pots/buttons-N-pots.ino`). Pins chosen to avoid:
-D0/D1 (MIDI and USB), D8/D9 (the shield can be jumpered to run MIDI on them), A0/A1 (pots).
+All pins are in the sketch's config block.
 
-The link pins are in the sketch's config block if you need to move them.
-
-## Uno TX (5 V) → T3 IO34 (3.3 V): resistor divider
+## Uno D12 (5 V) → T3 IO34 (3.3 V)
 
 The ESP32 on the T3 is 3.3 V only. Never wire D12 straight to IO34.
 
 ```
-RedBoard D12 ──[ 1 kΩ ]──┬──► T3 IO34
-                         │
-                      [ 2 kΩ ]
-                         │
-GND ─────────────────────┴──── T3 GND
+Uno D12 ──[ 1 kΩ ]──┬───────────► T3 IO34
+                    │                │
+                 [ 2 kΩ ]        [ 10 kΩ ]
+                    │                │
+Uno GND ────────────┴── T3 GND    T3 3.3V
 ```
 
-5 V × 2/(1+2) = 3.33 V. Other pairs with the same 1:2 ratio work (10 kΩ + 20 kΩ). If you only
-have 2.2 kΩ for the bottom leg you get 3.44 V, still within the ESP32's limit. 4.7 kΩ + 10 kΩ gives 3.40 V.
-Measure the IO34 side with a multimeter while D12 idles high (UART idle is high) before
-connecting the T3.
+- The 1 kΩ / 2 kΩ divider gives 5 V × 2/3 = 3.33 V. Measure the junction with the Uno running
+  (D12 idles high) before connecting IO34: expect 3.2–3.4 V.
+- The 10 kΩ pull-up to the T3's 3.3V holds IO34 high when the Uno is off. IO34 has no internal
+  pull-up, and a serial line reads any low as the start of a byte.
+- Every connection to IO34 must be firm: a header socket or a Dupont jumper, not a wire wrapped
+  round the pin. A contact that flickers reads as bytes, and the T3 sends each burst as a text.
 
-T3 IO4 → D11 needs no parts: the T3's 3.3 V high is above the ATmega328P's 3.0 V input
-threshold at 5 V. That margin is thin. If received text comes through garbled, add a level shifter.
+T3 IO4 → D11 needs no parts: the T3's 3.3 V high clears the Uno's 3.0 V input threshold.
 
-## Pin check on the T3
-
-- IO4 and IO34 are not used by Meshtastic or by LilyGO for this board. Sources checked
-  2026-12-28: `meshtastic/firmware` `variants/esp32/tlora_v2_1_16/variant.h` (battery 35,
-  I2C 21/22, LED 25, LoRa 23/26/32/33) and LilyGO's `LilyGo-LoRa-Series`
-  `examples/Factory/utilities.h`, block `T3_V1_6_SX1276` (LoRa SPI 5/19/27/18, SD 15/2/14/13).
-- IO34 is input-only on the ESP32, which suits RX. Meshtastic accepts `serial.rxd` 1–39 and
-  `serial.txd` 1–33 (meshtastic.org Serial module docs).
-- **Unverified:** where IO4 and IO34 sit on the T3's headers. Read the silkscreen on your
-  board before wiring.
+On the T3 v1.6.1 header, IO34 sits between RST and IO35, and 3.3V sits between two GND pins.
+IO4 and IO34 are unused by Meshtastic and LilyGO on this board (`meshtastic/firmware`
+`variants/esp32/tlora_v2_1_16/variant.h`; LilyGO `LilyGo-LoRa-Series` `T3_V1_6_SX1276`).
 
 ## Power
 
-- RedBoard: USB from the laptop (debug log) or a 5 V wall adapter.
+- Uno: USB from the laptop (debug log) or a 5 V supply.
 - T3: its own USB-C. Its antenna must be on before it is powered.
-- Grounds joined as in the table.
-
-## MIDI shield: sound, switch and debug log
-
-From the shield's schematic (`sparkfun/MIDI_Shield` `Hardware/SparkFun_MIDI_Shield.sch`):
-MIDI OUT is buffered straight from the hardware TX pin D1, with the default jumper traces
-(SJ2). The RUN/PROG switch sits only on the MIDI IN → D0 path.
-
-- Set the switch to **PROG**. The box never reads MIDI IN. In RUN, MIDI IN drives D0 and fights
-  USB, so uploads fail, and so does the simulator over USB.
-- In `SOUND_MIDI` mode the hardware serial port runs at 31250 baud for MIDI, so **there is no
-  debug log** (debug text would reach the synth as junk). For a debug session build with
-  `SOUND_NONE`. The simulator's USB mode (`LINK_OVER_USB 1`) also needs `SOUND_NONE`. The
-  sketch refuses to compile `SOUND_MIDI` together with `LINK_OVER_USB 1`.
-- MIDI can move to D9 without touching USB, but only by cutting SJ2's trace and soldering it
-  across. Not needed for the prototype.
-- Synth: MIDI channel 1 by default (`MIDI_CHANNEL` in the sketch). The box sends All Notes Off
-  at power-up, so a stuck note clears on reset.
+- Power the Uno first, or both together. Each time the Uno starts or resets, its pins float
+  for a moment and the T3 sends one text holding a single zero byte, which is not a valid code.
 
 ## T3 Meshtastic setup
 
-Commands checked against the meshtastic.org docs source (`meshtastic/meshtastic` repo:
-`configuration/module/serial.mdx`, `radio/power.mdx`, `radio/bluetooth.mdx`,
-`module/telemetry.mdx`, `radio/channels.mdx`, `software/python-cli/index.mdx`), 2026-12-28.
-They have not been run on a device yet. Replace `/dev/cu.usbserial-XXXX` with the T3's port
-(`meshtastic --port ... --info` confirms you have the right one). The device reboots after
-config changes; wait for it before the next command.
+Replace `/dev/cu.usbserial-XXXX` with the T3's port. The device reboots after config changes;
+wait for it before the next command.
 
 1. Serial module: TEXTMSG at 9600 baud, RX on IO34, TX on IO4.
 
@@ -113,43 +79,51 @@ config changes; wait for it before the next command.
    [radios/README.md](../radios/README.md) describes (section 3, "Private channel"), the one place
    channels are created; the Help Box T3 joins it like every other node.
 
-4. Check it took:
+4. Check it took: `serial` should show the values above, and channel index 0 the private channel.
 
    ```bash
-   meshtastic --port /dev/cu.usbserial-XXXX --get serial --get power.is_power_saving
+   meshtastic --port /dev/cu.usbserial-XXXX --info
    ```
+
+With Bluetooth off, the phone app can't reach this radio; use the CLI over USB.
 
 ## Flashing the sketch
 
-Use the Arduino IDE (board "Arduino Uno"), or its bundled CLI:
+Use the Arduino IDE (board "Arduino Uno"), or its bundled CLI. From this folder:
 
 ```bash
-"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" compile --fqbn arduino:avr:uno help_box
+"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" compile --upload -v --fqbn arduino:avr:uno -p /dev/cu.usbmodemXXXX help_box
 ```
 
+A good upload ends with `avrdude done`. If it stalls at `not in sync`, close anything holding
+the port (a serial monitor), unplug and replug the Uno, and retry.
+
+Debug log at 115200 baud:
+
 ```bash
-"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" upload --fqbn arduino:avr:uno -p /dev/cu.usbserial-REDBOARD help_box
+"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" monitor -p /dev/cu.usbmodemXXXX -c baudrate=115200
 ```
 
-Debug log at 115200 baud (only in `SOUND_NONE` or `SOUND_PIEZO` builds):
+It prints presses (`press HELP`), sends (`tx HELP 28 resend 0`), received lines
+(`rx GW1: ACK HELP 28`), actions (`act acked`) and light states (`state sending`).
+
+## Testing by hand over the mesh
+
+With the box and T3 wired, any other node on the channel can play the gateway while
+`GATEWAY_NAME` is `""`. Reply to `HELP 28` with `ACK HELP 28` (code and number both). To watch
+the raw packets, plug another node into the laptop and run:
 
 ```bash
-"/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli" monitor -p /dev/cu.usbserial-REDBOARD -c baudrate=115200
+meshtastic --port /dev/cu.XXXX --listen
 ```
 
 ## Testing without a radio (simulator)
 
-Two ways to connect the laptop simulator (`sim_gateway.py`) in place of the T3:
-
-- **RedBoard USB, no extra parts:** set `LINK_OVER_USB 1` and `SOUND_MODE SOUND_NONE`, upload, then run the
-  simulator on the RedBoard's port. The box's debug lines show in the simulator, prefixed `#`.
-- **USB-serial adapter, same wiring as the T3:** keep `LINK_OVER_USB 0`, and wire adapter TX →
-  D11, adapter RX ← D12, GND ↔ GND. A 5 V adapter needs no divider; a 3.3 V one needs the same
-  divider on D12. Sounds play on the synth (`SOUND_MIDI`), or build `SOUND_NONE` to get the
-  debug log on the RedBoard's own USB.
+Set `LINK_OVER_USB 1` in the sketch, upload, then run the simulator on the Uno's port. The
+box's debug lines show in the simulator, prefixed `#`.
 
 ```bash
-cd help-box && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 ```bash
@@ -157,7 +131,5 @@ cd help-box && python3 -m venv .venv && .venv/bin/pip install -r requirements.tx
 ```
 
 ```bash
-.venv/bin/python sim_gateway.py --port /dev/cu.usbserial-XXXX --baud 9600
+.venv/bin/python sim_gateway.py --port /dev/cu.usbmodemXXXX --baud 9600
 ```
-
-Use `--baud 9600` in both modes; the sketch runs the link at 9600 either way.
