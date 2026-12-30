@@ -287,3 +287,29 @@ async def test_box_health_sweep_texts_the_technical_contact(env):
             await health.terminate("test done")
     assert r.radio.texts_to("!tech")[0] == "Box check: One battery 22%"
     assert boxes["!h1"]["battery"] == 22
+
+
+async def test_hurt_after_ok_in_a_roll_call_still_starts_a_request(env):
+    nodes = {
+        **QUIET,
+        "!h1": SimNode(responder=replies("OK")),
+        "!h2": SimNode(responder=replies("OK", 3)),
+        "!v1": SimNode(responder=volunteer(True, done_after=0.2)), "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes, reply_timeout=5) as r:
+        async with r.mesh_worker():
+            handle = await r.start_rollcall()
+            while not r.radio.texts_to("!h1"):
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(0.5)  # h1's check has closed as OK
+            await r.route("!h1", "HURT", 77)
+            result = await handle.result()
+            code = m_code(r.rc_id, "!h1")
+            dispatch = await r.client.get_workflow_handle(
+                f"req-{code}", result_type=m.DispatchResult
+            ).result()
+            households = await handle.query(RollCallWorkflow.households)
+            drill = await handle.query(RollCallWorkflow.drill)
+    assert result.statuses["h1"] == m.HURT
+    assert households["!h1"]["request"] == code and drill is False
+    assert dispatch.volunteer_id == "v1"

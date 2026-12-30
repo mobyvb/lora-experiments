@@ -105,29 +105,31 @@ class HouseholdCheckWorkflow:
             return m.HouseholdResult(h.id, self._status, pings, detail=detail)
 
         self._status = reply.kind if reply is not None else m.ESCALATED
-        request = await self._hand_off(inp, reply)
+        request = await hand_off(h, inp.tuning, inp.roll_call_id, reply)
         return m.HouseholdResult(h.id, self._status, pings, request, detail)
 
-    async def _hand_off(self, inp: m.HouseholdInput, reply: m.Msg | None) -> str:
-        """Starts a DispatchRequestWorkflow that outlives the roll-call."""
-        h = inp.household
-        code = roll_call_request_code(inp.roll_call_id, h.node)
-        silent = reply is None
-        kind, arg = (m.SILENT, "") if reply is None else (reply.kind, reply.arg)
-        what = f"{h.name}: " + ("no answer to roll call" if silent else f"{kind} {arg}".strip())
-        pos = (h.lat, h.lon) if (h.lat or h.lon) else (None, None)
-        msg = m.Msg(h.node, 0 if reply is None else reply.packet_id, kind, arg, *pos)
-        try:
-            handle = await workflow.start_child_workflow(
-                DispatchRequestWorkflow.run,
-                m.DispatchInput(code, inp.tuning, what, notify_requester=not silent),
-                id=f"req-{code}",
-                parent_close_policy=ParentClosePolicy.ABANDON,
-            )
-            await handle.signal(DispatchRequestWorkflow.requested, msg)
-        except ChildWorkflowError:
-            workflow.logger.warning("request %s was already started", code)
-        return code
+
+async def hand_off(
+    h: m.Household, tuning: m.Tuning, roll_call_id: str, reply: m.Msg | None
+) -> str:
+    """Starts a DispatchRequestWorkflow that outlives the roll-call."""
+    code = roll_call_request_code(roll_call_id, h.node)
+    silent = reply is None
+    kind, arg = (m.SILENT, "") if reply is None else (reply.kind, reply.arg)
+    what = f"{h.name}: " + ("no answer to roll call" if silent else f"{kind} {arg}".strip())
+    pos = (h.lat, h.lon) if (h.lat or h.lon) else (None, None)
+    msg = m.Msg(h.node, 0 if reply is None else reply.packet_id, kind, arg, *pos)
+    try:
+        handle = await workflow.start_child_workflow(
+            DispatchRequestWorkflow.run,
+            m.DispatchInput(code, tuning, what, notify_requester=not silent),
+            id=f"req-{code}",
+            parent_close_policy=ParentClosePolicy.ABANDON,
+        )
+        await handle.signal(DispatchRequestWorkflow.requested, msg)
+    except ChildWorkflowError:
+        workflow.logger.warning("request %s was already started", code)
+    return code
 
 
 @workflow.defn
@@ -141,6 +143,7 @@ class RollCallWorkflow:
         self._households: list[m.Household] = []
         self._last_press: dict[str, dict[str, str]] = {}
         self._requests: dict[str, str] = {}
+        self._input: m.RollCallInput | None = None
 
     @workflow.signal
     async def reply(self, msg: m.Msg) -> None:
@@ -158,6 +161,22 @@ class RollCallWorkflow:
             await child.signal(HouseholdCheckWorkflow.reply, msg)
         except Exception:
             workflow.logger.info("child for %s already closed", msg.node)
+        await self._late_alert(msg)
+
+    async def _late_alert(self, msg: m.Msg) -> None:
+        """A HELP or HURT after the household's check closed as OK still needs a request."""
+        inp = self._input
+        if inp is None or inp.drill or msg.kind not in (m.HELP, m.HURT):
+            return
+        household = next((h for h in self._households if h.node == msg.node), None)
+        if household is None:
+            return
+        res: m.HouseholdResult = await self._children[msg.node]
+        if res.status == m.OK:
+            self._requests[msg.node] = await hand_off(household, inp.tuning, inp.roll_call_id, msg)
+            self._tally[household.id] = msg.kind
+            if msg.arg:
+                self._details[household.id] = msg.arg
 
     @workflow.query
     def tally(self) -> dict[str, str]:
@@ -167,6 +186,10 @@ class RollCallWorkflow:
     def details(self) -> dict[str, str]:
         """Free text that came with each household's HELP or HURT reply."""
         return self._details
+
+    @workflow.query
+    def drill(self) -> bool:
+        return bool(self._input and self._input.drill)
 
     @workflow.query
     def households(self) -> dict[str, dict[str, str]]:
@@ -184,7 +207,7 @@ class RollCallWorkflow:
     @workflow.run
     async def run(self, inp: m.RollCallInput) -> m.RollCallResult:
         roster = await load_roster()
-        self._households = roster.households
+        self._input, self._households = inp, roster.households
         for h in roster.households:
             self._tally[h.id] = m.PENDING
             self._children[h.node] = await workflow.start_child_workflow(
@@ -196,7 +219,8 @@ class RollCallWorkflow:
 
         async def finish(h: m.Household) -> None:
             res: m.HouseholdResult = await self._children[h.node]
-            self._tally[h.id] = res.status
+            if self._tally[h.id] == m.PENDING:
+                self._tally[h.id] = res.status
             if res.detail:
                 self._details[h.id] = res.detail
             if res.request:

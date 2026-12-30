@@ -5,7 +5,7 @@ real [radio bridge](../bridge/README.md) in production.
 
 | Workflow | What it does |
 |---|---|
-| `RollCallWorkflow` | Starts one child per household, keeps the live tally and a per-node `households` query, texts the coordinator a summary. `drill: true` sends `RCD`, records answers and pages nobody |
+| `RollCallWorkflow` | Starts one child per household, keeps the live tally, a per-node `households` query and a `drill` query, texts the coordinator a summary. `drill: true` sends `RCD`, records answers and pages nobody |
 | `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings). A silent household, HELP or HURT starts a `DispatchRequestWorkflow` (`req-<code>`) that outlives the roll-call |
 | `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; accept waits for DONE; no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
 | `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes silent over 6 h or under 30% battery. Continues as new |
