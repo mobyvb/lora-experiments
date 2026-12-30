@@ -2,6 +2,8 @@ import string
 import time
 from dataclasses import dataclass, field
 
+from temporalio.common import SearchAttributeKey
+
 MESH_QUEUE = "mesh-workflows"
 RADIO_QUEUE = "radio-gw1"
 ROLLCALL_ID = "rollcall-active"
@@ -11,6 +13,11 @@ BOOT = "BOOT"
 SILENT = "SILENT"  # request kind for a household that never answered a roll-call
 BOX, CARDPUTER = "box", "cardputer"
 BOX_HEALTH_ID = "box-health"
+
+# Set by DispatchRequestWorkflow so the router can find the request a bare Y, N or DONE answers.
+OFFER_NODE = SearchAttributeKey.for_keyword("MeshOfferNode")
+VOLUNTEER_NODE = SearchAttributeKey.for_keyword("MeshVolunteerNode")
+SEARCH_ATTRIBUTES = [OFFER_NODE, VOLUNTEER_NODE]
 
 ESCALATED = "ESCALATED"
 NO_ANSWER = "NO_ANSWER"  # silent household in a drill; nobody is paged
@@ -142,6 +149,13 @@ class BoxHealthInput:
     battery_below: int = 30
     next_sweep_at: float = 0  # epoch seconds; 0 schedules one sweep_interval ahead
     boxes: dict[str, dict] = field(default_factory=dict)
+
+
+@dataclass
+class NoticeInput:
+    node: str
+    text: str
+    tuning: Tuning = field(default_factory=Tuning)
 
 
 @dataclass

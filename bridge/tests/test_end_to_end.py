@@ -33,7 +33,8 @@ async def test_dispatch_through_bridge():
     uid = uuid.uuid4().hex[:8]
     tuning = m.Tuning(radio_queue=f"radio-{uid}", send_initial_backoff=0.1, send_timeout=5)
     async with await WorkflowEnvironment.start_local(
-        dev_server_existing_path=shutil.which("temporal")
+        dev_server_existing_path=shutil.which("temporal"),
+        search_attributes=m.SEARCH_ATTRIBUTES,
     ) as env:
         iface = FakeInterface()
         iface.on_send = lambda rid, *_: threading.Timer(0.05, iface.deliver_response, (rid, 0xBB)).start()

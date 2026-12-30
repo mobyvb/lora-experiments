@@ -7,7 +7,7 @@ from temporalio.service import RPCError, RPCStatusCode
 
 from meshflows import models as m
 from meshflows.health import record_heard, record_press
-from meshflows.workflows import DispatchRequestWorkflow, RollCallWorkflow
+from meshflows.workflows import DispatchRequestWorkflow, NoticeWorkflow, RollCallWorkflow
 
 _KINDS = {m.OK, m.HELP, m.HURT, m.NEED, m.YES, m.NO, m.DONE, m.BOOT}
 _PRESSES = {m.OK, m.HELP, m.HURT}
@@ -24,6 +24,16 @@ def request_code(packet_id: int) -> str:
     return f"{packet_id & 0xFFFF:04x}"
 
 
+async def open_requests(client: Client, kind: str, node: str, mesh_queue: str) -> list[str]:
+    """Running requests waiting on this sender: an offer out to them (Y, N) or their job (DONE)."""
+    attr = "MeshVolunteerNode" if kind == m.DONE else "MeshOfferNode"
+    query = (
+        f"WorkflowType = 'DispatchRequestWorkflow' AND ExecutionStatus = 'Running' "
+        f"AND TaskQueue = '{mesh_queue}' AND {attr} = '{node}'"
+    )
+    return [w.id.removeprefix("req-") async for w in client.list_workflows(query)]
+
+
 async def route_inbound(
     client: Client,
     node: str,
@@ -37,7 +47,7 @@ async def route_inbound(
     rollcall_id: str = m.ROLLCALL_ID,
     health_id: str = m.BOX_HEALTH_ID,
 ) -> str:
-    """Returns what happened: signaled, started, duplicate, recorded, ignored or no_workflow."""
+    """Returns what happened: signaled, started, duplicate, recorded, ambiguous, ignored or no_workflow."""
     parsed = parse(text)
     if parsed is None:
         return "ignored"
@@ -75,7 +85,25 @@ async def route_inbound(
                 start_signal_args=[msg],
             )
             return "started"
-        handle = client.get_workflow_handle(f"req-{arg.lower()}")
+        code = arg.lower()
+        if not code:
+            codes = await open_requests(client, kind, node, mesh_queue)
+            if not codes:
+                return "ignored"
+            if len(codes) > 1:
+                text = f"Several open requests. Reply {kind} <code>: " + ", ".join(sorted(codes)[:6])
+                try:
+                    await client.start_workflow(
+                        NoticeWorkflow.run,
+                        m.NoticeInput(node, text, tuning or m.Tuning()),
+                        id=f"notice-{node}-{packet_id}",
+                        task_queue=mesh_queue,
+                    )
+                except WorkflowAlreadyStartedError:
+                    pass
+                return "ambiguous"
+            code = codes[0]
+        handle = client.get_workflow_handle(f"req-{code}")
         signal = DispatchRequestWorkflow.done if kind == m.DONE else DispatchRequestWorkflow.volunteer_reply
         await handle.signal(signal, msg)
         return "signaled"

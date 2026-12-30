@@ -306,8 +306,8 @@ class DispatchRequestWorkflow:
             if v.node == req.node:
                 continue
             self._offered_to, self._answer = v.node, None
-            offer = f"Request {code}: {what}. Reply Y {code} or N {code}"
-            if not await send_text(v.node, offer, t):
+            workflow.upsert_search_attributes([m.OFFER_NODE.value_set(v.node)])
+            if not await send_text(v.node, f"Request {code}: {what}. Reply Y or N", t):
                 continue
             self._offered.append(v.id)
             try:
@@ -321,6 +321,7 @@ class DispatchRequestWorkflow:
                 self._assigned = v
                 break
         self._offered_to = None
+        workflow.upsert_search_attributes([m.OFFER_NODE.value_unset()])
 
         if self._assigned is None:
             self._status = m.UNASSIGNED
@@ -332,6 +333,8 @@ class DispatchRequestWorkflow:
 
         self._status = m.ASSIGNED
         self._assigned_at = workflow.now().isoformat()
+        workflow.upsert_search_attributes([m.VOLUNTEER_NODE.value_set(self._assigned.node)])
+        await send_text(self._assigned.node, f"Request {code} is yours. Reply DONE when finished", t)
         await tell_requester(f"Request {code}: {self._assigned.name} is on the way")
         try:
             await workflow.wait_condition(
@@ -344,8 +347,18 @@ class DispatchRequestWorkflow:
         except asyncio.TimeoutError:
             self._status = m.STALE
             self._closed_at = workflow.now().isoformat()
+        workflow.upsert_search_attributes([m.VOLUNTEER_NODE.value_unset()])
         await workflow.wait_condition(workflow.all_handlers_finished)
         return m.DispatchResult(code, self._status, self._assigned.id, self._offered)
+
+
+@workflow.defn
+class NoticeWorkflow:
+    """Sends one text; the router uses it to answer an inbound message."""
+
+    @workflow.run
+    async def run(self, inp: m.NoticeInput) -> bool:
+        return await send_text(inp.node, inp.text, inp.tuning)
 
 
 @workflow.defn
@@ -423,4 +436,4 @@ class BoxHealthWorkflow:
             await send_text(roster.technical_node, text[:200], inp.tuning)
 
 
-WORKFLOWS = [RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow, BoxHealthWorkflow]
+WORKFLOWS = [RollCallWorkflow, HouseholdCheckWorkflow, DispatchRequestWorkflow, BoxHealthWorkflow, NoticeWorkflow]

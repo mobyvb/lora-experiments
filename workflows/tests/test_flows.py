@@ -72,7 +72,7 @@ async def test_silent_household_escalates_to_nearest_volunteer(env):
             result = await (await r.start_rollcall()).result()
     assert result.statuses == {"h1": m.OK, "h2": m.ESCALATED}
     assert len(r.radio.texts_to("!h2")) == 2  # pings only; a silent node hears nothing else
-    assert r.radio.texts_to("!v1")[0].endswith("Two: no answer to roll call. Reply Y %s or N %s" % ((result_code(r),) * 2))
+    assert r.radio.texts_to("!v1")[0].endswith("Two: no answer to roll call. Reply Y or N")
 
 
 async def test_offer_timeout_reassigns(env):
@@ -126,7 +126,7 @@ async def test_duplicate_inbound_packet_is_ignored(env):
     assert second == "started"  # signal-with-start reaches the running request
     assert late == "duplicate"  # a closed request is never restarted
     assert result.status == m.COMPLETED
-    assert len(r.radio.texts_to("!v1")) == 1
+    assert len(r.radio.texts_to("!v1")) == 2  # the offer, then the assignment
     assert len(r.radio.texts_to("!res1")) == 3  # received, on the way, closed
 
 
@@ -320,3 +320,48 @@ def test_non_code_text_is_not_parsed():
 
     for text in ["\x00", "", "  ", "\x00 OK", "hello", "\ufffd"]:
         assert parse(text) is None
+
+
+async def offers_out(r, node, count):
+    query = f"ExecutionStatus = 'Running' AND TaskQueue = '{r.mesh_queue}' AND MeshOfferNode = '{node}'"
+    for _ in range(100):
+        if (await r.client.count_workflows(query)).count >= count:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"no {count} offers out to {node}")
+
+
+async def test_bare_replies_without_an_open_request_are_ignored(env):
+    async with rig(env, {**QUIET, "!v1": SimNode()}) as r:
+        async with r.mesh_worker():
+            assert await r.route("!v1", "Y", 1) == "ignored"
+            assert await r.route("!v1", "N", 2) == "ignored"
+            assert await r.route("!v1", "DONE", 3) == "ignored"
+
+
+async def test_bare_replies_with_several_open_requests_ask_for_a_code(env):
+    nodes = {**QUIET, "!v1": SimNode(), "!v2": SimNode(), "!v3": SimNode()}
+    async with rig(env, nodes, offer_timeout=30) as r:
+        async with r.mesh_worker():
+            _, first = await run_dispatch(r, 0x1111)
+            _, second = await run_dispatch(r, 0x2222)
+            await offers_out(r, "!v1", 2)
+            assert await r.route("!v1", "Y", 10) == "ambiguous"
+            for _ in range(100):
+                if any("Several open requests" in t for t in r.radio.texts_to("!v1")):
+                    break
+                await asyncio.sleep(0.05)
+            notice = [t for t in r.radio.texts_to("!v1") if "Several" in t][0]
+            assert notice == "Several open requests. Reply Y <code>: 1111, 2222"
+            assert await r.route("!v1", "Y 1111", 11) == "signaled"
+            await asyncio.sleep(0.5)
+            assert (await first.query(DispatchRequestWorkflow.status))["volunteer"] == "v1"
+            assert await r.route("!v1", "Y", 12) == "signaled"  # only 2222 is still waiting
+            await asyncio.sleep(0.5)
+            assert (await second.query(DispatchRequestWorkflow.status))["volunteer"] == "v1"
+            assert await r.route("!v1", "DONE", 13) == "ambiguous"
+            assert await r.route("!v1", "DONE 1111", 14) == "signaled"
+            assert (await first.result()).status == m.COMPLETED
+            await asyncio.sleep(0.5)
+            assert await r.route("!v1", "DONE", 15) == "signaled"
+            assert (await second.result()).status == m.COMPLETED

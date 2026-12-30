@@ -31,7 +31,8 @@ ROSTER = m.Roster(
 @pytest.fixture(scope="session")
 async def env():
     async with await WorkflowEnvironment.start_local(
-        dev_server_existing_path=shutil.which("temporal")
+        dev_server_existing_path=shutil.which("temporal"),
+        search_attributes=m.SEARCH_ATTRIBUTES,
     ) as env:
         yield env
 

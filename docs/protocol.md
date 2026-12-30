@@ -87,14 +87,20 @@ From reading `meshtastic/firmware` and its docs.
 
 ## Handhelds
 
-Cardputers and the current router use free text:
+Cardputers send free text:
 
 | Message | From | Routed to |
 |---|---|---|
 | `OK`, `HELP <need>`, `HURT` | Household | `rollcall-active` |
 | `NEED <what>` | Anyone | New `req-<code>` |
-| `Y <code>`, `N <code>` | Volunteer | `req-<code>` |
-| `DONE <code>` | Volunteer | `req-<code>` |
+| `Y`, `N` | Volunteer with an offer out | The request offering to that sender |
+| `DONE` | Volunteer with an assigned request | The request assigned to that sender |
+
+Offers read `Request <code>: <need>. Reply Y or N`; the assignment text says
+`Reply DONE when finished`. The router finds the request by Temporal search
+attributes (`MeshOfferNode`, `MeshVolunteerNode`). With no match the reply is
+ignored. With several open requests the sender is texted the codes and must
+reply `Y <code>`, `N <code>` or `DONE <code>`, which always works.
 
 The research notes also propose that Cardputers send the box codes as preset
 messages, so the bridge parses one vocabulary. Open.

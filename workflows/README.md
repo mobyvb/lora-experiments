@@ -7,7 +7,7 @@ real [radio bridge](../bridge/README.md) in production.
 |---|---|
 | `RollCallWorkflow` | Starts one child per household, keeps the live tally, a per-node `households` query and a `drill` query, texts the coordinator a summary. `drill: true` sends `RCD`, records answers and pages nobody |
 | `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings). A silent household, HELP or HURT starts a `DispatchRequestWorkflow` (`req-<code>`) that outlives the roll-call |
-| `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; accept waits for DONE; no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
+| `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; a bare `Y`, `N` or `DONE` from a volunteer finds its request by search attribute (several open: the sender is texted the codes); no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
 | `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes silent over 6 h or under 30% battery. Continues as new |
 
 ## Run
@@ -20,7 +20,7 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
 
 | Terminal | Command |
 |---|---|
-| 1, dev server | `temporal server start-dev --db-filename state.db` |
+| 1, dev server | `temporal server start-dev --db-filename state.db --search-attribute MeshOfferNode=Keyword --search-attribute MeshVolunteerNode=Keyword` |
 | 2, worker + simulated radio | `.venv/bin/python -m meshflows.worker` |
 | 3, demos | `.venv/bin/python -m meshflows.demo rollcall`, then `.venv/bin/python -m meshflows.demo dispatch` |
 
@@ -62,6 +62,9 @@ Implemented by [bridge/](../bridge/README.md); it replaces `meshflows/simulator.
   `router.route_inbound(client, node, text, packet_id, lat=..., lon=...)`. The
   router owns parsing and the routing table.
 - Roll-call replies signal the fixed ID `rollcall-active`.
+- Bare `Y`, `N` and `DONE` are resolved with the search attributes `MeshOfferNode` and
+  `MeshVolunteerNode`, which the dev server must register (flags in the table above).
+  `Y <code>` always works.
 - `NEED` signal-with-starts `req-<4 hex of packet ID>` and rejects duplicates.
 - Workflows also dedupe by packet ID.
 - `OK`, `HELP` and `HURT` are also recorded as the node's last press in `BoxHealthWorkflow`

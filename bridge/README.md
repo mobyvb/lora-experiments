@@ -42,7 +42,7 @@ the real workflows against it.
 
 ## Run on a laptop with a T3
 
-1. `temporal server start-dev --db-filename state.db`
+1. `temporal server start-dev --db-filename state.db --search-attribute MeshOfferNode=Keyword --search-attribute MeshVolunteerNode=Keyword`
 2. `cd workflows && .venv/bin/python -m meshflows.workflow_worker`
 3. `RADIO_PORT=/dev/cu.usbserial-XXXX .venv/bin/python -m meshbridge`
 4. From a Cardputer, send `NEED water`; watch `req-<code>` in http://localhost:8233.

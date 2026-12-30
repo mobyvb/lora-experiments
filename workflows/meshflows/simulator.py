@@ -43,16 +43,14 @@ def replies(text: str, delay: float = 0.0) -> Responder:
 
 
 def volunteer(accept: bool = True, delay: float = 0.0, done_after: float | None = None) -> Responder:
-    """Answers an offer with Y or N, and optionally DONE later."""
+    """Answers an offer with a bare Y or N, and optionally DONE later."""
 
     def respond(text: str) -> Replies:
-        found = re.match(r"Request (\w+):", text)
-        if not found:
+        if not re.match(r"Request \w+:", text):
             return []
-        code = found.group(1)
-        out: Replies = [(delay, f"{'Y' if accept else 'N'} {code}")]
+        out: Replies = [(delay, "Y" if accept else "N")]
         if accept and done_after is not None:
-            out.append((delay + done_after, f"DONE {code}"))
+            out.append((delay + done_after, "DONE"))
         return out
 
     return respond
