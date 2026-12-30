@@ -26,9 +26,9 @@ or microcontroller hardware.
 | 6 | One-button INJURED pendant | Later |
 
 A companion board is used because stock Meshtastic can't map several buttons to
-fixed messages. The prototype is an Arduino sketch on a SparkFun RedBoard with a
-SparkFun MIDI Shield, linked to the T3's Serial module (TEXTMSG) at 9600 baud;
-a XIAO RP2040 is the candidate board for a finished box.
+fixed messages. The prototype is an Arduino sketch on an Uno with three switches,
+the built-in LED and an active buzzer, linked to the T3's Serial module (TEXTMSG)
+at 9600 baud; a XIAO RP2040 is the candidate board for a finished box.
 
 ## What the technical person needs
 
