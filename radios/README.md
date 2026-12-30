@@ -1,7 +1,7 @@
 # Radios
 
 Flash the T3s and Cardputers, put them on one private channel, and test messaging
-and range. Two T3s and three Cardputers are flashed and on one channel, `packet_logger.py` is
+and range. Three T3s and three Cardputers are flashed and on one channel, `packet_logger.py` is
 verified on real packets, and a gateway-only walk test is done. `plot_map.py` still needs a
 walk with working positions. Inventory:
 [docs/hardware.md](../docs/hardware.md).
@@ -94,8 +94,8 @@ Never write the PSK or channel URL into this repo or your notes.
 2. On every other node: `meshtastic --seturl "<url>"`. The URL also carries the
    LoRa region and preset; re-check with `--info`.
 3. On every node, pin the frequency slot: `meshtastic --set lora.channel_num 103`.
-   The slot is normally hashed from the channel name; one Cardputer-ADV (firmware
-   2.7.22) tuned to the default slot instead and heard nothing. 103 is the 1-indexed
+   The slot is normally hashed from the channel name, but a node can land on the
+   default slot instead and hear nothing. 103 is the 1-indexed
    slot for `mesh-lab` (927.625 MHz) and must be recomputed if the name changes. Compare
    the frequency in the Cardputer menu across nodes.
 
@@ -208,7 +208,7 @@ Caveats:
 
 | Result | Value |
 |---|---|
-| T3 frequency variants | both flashed T3s are the combined 868/915 board; run as region US |
+| T3 frequency variants | all three T3s are the combined 868/915 board; run as region US |
 | Cardputer to Cardputer messaging | works (cp-1, cp-2, cp-3) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
 | Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were about 1 to 2 blocks in one direction and a low-lying field in another. All links direct (0 hops). Edge links were intermittent between walks. |

@@ -1,12 +1,10 @@
 # Gateway runbook: Beelink Mini S, Ubuntu 24.04 LTS
 
-Status: run on the author's Beelink (Ubuntu 24.04): `setup.sh`, the four
-services, LAN access to the Temporal UI and coordinator board, the clean-reboot
-test (A), the no-internet test (C), and the T3 on `/dev/t3-gw1`
-via `--by-serial`, with the bridge receiving radio messages after a restart.
-The first power pull left the box off until the BIOS option above was set to
-S0; the power-pull test (B) needs re-running with it. Not yet recorded: the
-replug/reboot check of the T3 name (D). Mark each step when you run it and note surprises here.
+Status: runs on the author's Beelink: `setup.sh`, the four services, LAN access
+to the Temporal UI and coordinator board, the clean-reboot test (A), the
+no-internet test (C), and the T3 on `/dev/t3-gw1` via `--by-serial`. Not yet
+run with the BIOS setting below: the power-pull test (B). Not yet run: the T3
+replug/reboot check (D).
 
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
@@ -27,7 +25,7 @@ needs to be plugged into the mini PC/laptop after flashing.
 ## 1. BIOS (mini PC, press Del/F7 at boot)
 - Find the AC power loss setting and set it to power on. On the Beelink's AMI
   BIOS (vendor ADLNV105) it is **State After G3**: set it to **S0 State**. The
-  factory value left the box off after a power pull. (If you can't find it,
+  factory value leaves the box off after a power cut. (If you can't find it,
   look under Chipset, then PCH-IO Configuration.)
 - Boot order: internal SSD first after install.
 
@@ -174,7 +172,7 @@ Radio and workflow logs: `journalctl -u mesh-radio-bridge -u mesh-workflow-worke
 | Beelink (Ubuntu) + T3 #1 | Primary gateway: dev server, workflow worker, bridge on `radio-gw1`. |
 | Personal Ubuntu laptop | Second gateway: **not implemented.** Would run the bridge with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink, but no workflow code retries through `radio-gw2`. Needs a spare T3 (two more are planned) plus workflow support. The server is not redundant: the SQLite dev server is single-host. |
 | Work Mac | Development only (simulated radio, own throwaway dev server). Sleeps and roams, so not a gateway. |
-| Relay T3 (role of T3 #3 open until decided) | Fixed relay. Flash it once on a computer, then it only needs 5 V over USB-C: power bank (check it does not auto-shut off at low draw) or charger. No phone/Android interfacing; handhelds talk to the mesh via the Cardputers directly. |
+| Relay T3 (T3 #2) | Fixed relay. Flash it once on a computer, then it only needs 5 V over USB-C: power bank (check it does not auto-shut off at low draw) or charger. No phone/Android interfacing; handhelds talk to the mesh via the Cardputers directly. |
 
 ## No internet
 All services talk only to localhost or the LAN. Install and `pip`/CLI

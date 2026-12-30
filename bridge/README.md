@@ -40,7 +40,7 @@ cd ../bridge && ../workflows/.venv/bin/python -m pytest -q
 They use `meshbridge.fake.FakeInterface` instead of a serial port; one test runs
 the real workflows against it.
 
-## First run on hardware (Moby)
+## Run on a laptop with a T3
 
 1. `temporal server start-dev --db-filename state.db`
 2. `cd workflows && .venv/bin/python -m meshflows.workflow_worker`

@@ -80,7 +80,7 @@ From reading `meshtastic/firmware` and its docs.
 | Constraint | Consequence |
 |---|---|
 | Serial TEXTMSG always broadcasts on channel 0 | Channel 0 must be the private community channel |
-| TEXTMSG output does not say DM or broadcast | Set a fixed gateway ShortName (proposed `GW1`) in the box's `GATEWAY_NAME`, or any chat "DONE" clears its status |
+| TEXTMSG output does not say DM or broadcast | Set the gateway ShortName (`GW1`) in the box's `GATEWAY_NAME`, or any chat "DONE" clears its status |
 | `want_ack` gives up after about 3 tries; a T3 cannot be a Store & Forward server | Workflows resend to offline nodes themselves |
 | Power saving disables serial | The Help Box T3 stays awake |
 

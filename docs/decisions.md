@@ -15,14 +15,13 @@
 | Confirmed | Drills: `RollCallInput.drill` sends `RCD` and never escalates or dispatches |
 | Confirmed | One long-running `BoxHealthWorkflow` (continue-as-new) holds per-node last packet, battery, BOOT and last press of any code. The bridge signals it, at most about once per node per 10 min; a daily sweep texts the technical contact's Cardputer. An OK never clears an open HELP or HURT |
 | Confirmed | One roster CSV at `/opt/mesh/roster.csv`, keyed by node ID: role, `device` (box or cardputer), household, address, people, notes, lat, lon. The board and the workflows each parse it |
-| Confirmed | Roll-call escalation will hand off to a `DispatchRequestWorkflow`; until then the board shows only who was paged |
-
-## Working assumptions
-
-| Status | Assumption |
-|---|---|
+| Confirmed | T3 roles: t3-gw gateway, t3-relay relay, t3-help Help Box. The gateway T3's short name is `GW1` |
+| Confirmed | Private channel `mesh-lab`, with `lora.channel_num 103` pinned on every node |
+| Confirmed | Beelink BIOS: State After G3 set to S0, so it powers on after AC loss |
+| Confirmed | A silent household, HELP or HURT in a roll-call starts a `DispatchRequestWorkflow` |
+| Confirmed | The INJURED button sends the wire code HURT (shorter on air) |
+| Confirmed | The T3s are the combined 868/915 board, run as region US |
 | Confirmed | All Cardputers run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) |
-| Assumed, open | T3 USB id is `10c4:ea60` |
 
 ## Open
 
@@ -31,8 +30,7 @@
 | Status | Question |
 |---|---|
 | Open | Message codes (OK/HELP/HURT/BOOT and replies): proposed only, see [protocol.md](protocol.md) |
-| Confirmed | The INJURED button sends the wire code HURT (shorter on air) |
-| Open | Gateway short name `GW1`: proposed; the sketch currently accepts any sender |
+| Open | Set the Help Box sketch's `GATEWAY_NAME` to `GW1` (it accepts any sender) |
 | Open | Request codes: 16 bits of the packet ID can collide with an old request. Use a workflow-assigned counter? |
 | Open | Should handhelds use Meshtastic preset messages for replies? |
 | Open | What send retry backoff respects airtime on US 915 MHz? |
@@ -42,11 +40,7 @@
 
 | Status | Question |
 |---|---|
-| Confirmed | The T3s are the combined 868/915 board, run as region US |
-| Open | Which T3 is the Help Box, and is there then a second gateway or a spare? |
 | Open | T3 header positions of IO4 and IO34 (read the silkscreen) |
 | Open | T3 current draw and Help Box battery size |
 | Open | T3 battery connector: sources say 1.25 mm, the schematic says PH 2.0 mm. Measure, and check polarity |
-| Open | Beelink BIOS setting for power-on after AC loss |
 | Open | Is SQLite `synchronous=FULL` needed? |
-| Open | Confirm the private channel name `mesh-lab` |
