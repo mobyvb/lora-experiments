@@ -36,7 +36,7 @@ flowchart LR
     cp[Cardputer handhelds]
     relay[Relay T3]
     subgraph hb[Help Box]
-      btn[RedBoard + MIDI Shield] <-->|serial| hbt3[T3]
+      btn[Arduino Uno + buttons] <-->|serial| hbt3[T3]
     end
   end
   gwt3[Gateway T3]

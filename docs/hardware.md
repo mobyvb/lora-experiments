@@ -14,7 +14,7 @@ damage it.
 | Beelink Mini S PC | 1 | Ubuntu 24.04 LTS installed | Primary gateway machine |
 | Personal Ubuntu laptop | 1 | | Optional second gateway |
 | Work Mac laptop | 1 | Sleeps and roams | Development only |
-| SparkFun RedBoard + MIDI Shield v1.5 | 1 | ATmega328P, 5 V, Uno-compatible | Help Box companion |
+| Arduino Uno | 1 | ATmega328P, 5 V; built-in LED, active buzzer, push switches on a breadboard | Help Box companion |
 | 3D printer | 1 | | Cases and input parts |
 
 A spare or second gateway needs a fourth T3; two more are planned.

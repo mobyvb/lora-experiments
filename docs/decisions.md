@@ -9,7 +9,7 @@
 | Confirmed | Gateway mini PC runs Ubuntu 24.04 LTS; automated updates on, no auto-reboot |
 | Confirmed | Relay T3s run on USB-C power only; handhelds are Cardputers |
 | Confirmed | Help Box is a T3 on official Meshtastic plus a companion board; no custom T3 firmware |
-| Confirmed | Prototype companion is the SparkFun RedBoard (Uno-compatible) with MIDI Shield; XIAO RP2040 is the target for the finished box |
+| Confirmed | Prototype companion is an Arduino Uno with its built-in LED and an active buzzer ([WIRING.md](../help-box/WIRING.md)); a XIAO RP2040 is the candidate for a finished box |
 | Confirmed | Box-to-T3 link is the Serial module, TEXTMSG mode, 9600 baud |
 | Confirmed | HELP and INJURED need a one-second hold; OK is a tap |
 | Confirmed | Drills: `RollCallInput.drill` sends `RCD` and never escalates or dispatches |

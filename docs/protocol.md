@@ -83,6 +83,7 @@ From reading `meshtastic/firmware` and its docs.
 | TEXTMSG output does not say DM or broadcast | Set the gateway ShortName (`GW1`) in the box's `GATEWAY_NAME`, or any chat "DONE" clears its status |
 | `want_ack` gives up after about 3 tries; a T3 cannot be a Store & Forward server | Workflows resend to offline nodes themselves |
 | Power saving disables serial | The Help Box T3 stays awake |
+| Each companion reset makes the T3 send one empty text | The gateway ignores any text that isn't a valid code |
 
 ## Handhelds
 
