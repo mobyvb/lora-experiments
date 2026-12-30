@@ -9,7 +9,7 @@ damage it.
 
 | Device | Qty | Details | Role |
 |---|---|---|---|
-| LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, 868 or 915 variant (unchecked), screen, no battery fitted, USB | Gateway radio; fixed relay/household; Help Box radio, second gateway or spare |
+| LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, combined 868/915 board run as US, screen, no battery fitted, USB | Gateway radio; fixed relay/household; Help Box radio, second gateway or spare |
 | M5Stack Cardputer Mesh Kit | 3 | ESP32-S3, Cap LoRa-1262 (SX1262), GPS, keyboard, speaker, battery. All run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) | Handhelds: resident, volunteer, coordinator |
 | Beelink Mini S PC | 1 | Ubuntu 24.04 LTS installed | Primary gateway machine |
 | Personal Ubuntu laptop | 1 | | Optional second gateway |
@@ -22,10 +22,10 @@ A 2011-era Raspberry Pi is also on hand but too old to use.
 Three T3s cannot cover gateway, relay, Help Box and a second gateway at once; see
 [decisions.md](decisions.md).
 
-## T3 868/915 check
+## T3 band
 
-Read the sticker or silkscreen on each board and module, and the antenna label.
-US region needs 915 MHz hardware. Do not configure an 868 board as US.
+These T3s print both 868 and 915, so the label doesn't settle the band; the region
+is a firmware setting. Check before powering one in [radios/README.md](../radios/README.md#0-check-each-t3-before-powering-it).
 
 Per-radio inventory (variant, firmware, node ID) lives in [radios/README.md](../radios/README.md#inventory).
 
