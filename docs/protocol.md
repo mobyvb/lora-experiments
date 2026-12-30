@@ -1,13 +1,13 @@
 # Message protocol
 
-**Status: proposal, not decided.** The Help Box sketch implements it
+**Status: decided.** The Help Box sketch implements it
 ([protocol.h](../help-box/help_box/protocol.h) holds the codes and timing) and the
 [simulator](../help-box/sim_gateway.py) speaks it. The workflows implement part of
 it; see [the gap](#what-the-workflows-do-today).
 
 ## Box to gateway: `<code> <n>`
 
-| Message | Meaning | Gateway action (proposed) |
+| Message | Meaning | Gateway action |
 |---|---|---|
 | `OK <n>` | Everyone here is fine | Answer the roll-call; outside one, record last-OK time |
 | `HELP <n>` | Need help, no detail | Answer the roll-call; start dispatch |
@@ -80,7 +80,7 @@ From reading `meshtastic/firmware` and its docs.
 | Constraint | Consequence |
 |---|---|
 | Serial TEXTMSG always broadcasts on channel 0 | Channel 0 must be the private community channel |
-| TEXTMSG output does not say DM or broadcast | Set the gateway ShortName (`GW1`) in the box's `GATEWAY_NAME`, or any chat "DONE" clears its status |
+| TEXTMSG output does not say DM or broadcast | The box accepts any sender, so a chat message such as `DONE` can clear its status |
 | `want_ack` gives up after about 3 tries; a T3 cannot be a Store & Forward server | Workflows resend to offline nodes themselves |
 | Power saving disables serial | The Help Box T3 stays awake |
 | Each companion reset makes the T3 send one empty text | The gateway ignores any text that isn't a valid code |
@@ -101,7 +101,7 @@ messages, so the bridge parses one vocabulary. Open.
 
 ## What the workflows do today
 
-| Area | Today | Proposal needs |
+| Area | Today | Protocol needs |
 |---|---|---|
 | Argument after HELP | Read as the need | It is the press counter |
 | Pings | 2, then escalate | Resend until answered or deadline |

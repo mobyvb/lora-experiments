@@ -19,6 +19,8 @@
 | Confirmed | Private channel `mesh-lab`, with `lora.channel_num 103` pinned on every node |
 | Confirmed | Beelink BIOS: State After G3 set to S0, so it powers on after AC loss |
 | Confirmed | A silent household, HELP or HURT in a roll-call starts a `DispatchRequestWorkflow` |
+| Confirmed | Message codes and replies as in [protocol.md](protocol.md) |
+| Confirmed | The Help Box accepts text from any sender; it does not check for `GW1` |
 | Confirmed | The INJURED button sends the wire code HURT (shorter on air) |
 | Confirmed | The T3s are the combined 868/915 board, run as region US |
 | Confirmed | All Cardputers run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) |
@@ -29,8 +31,6 @@
 
 | Status | Question |
 |---|---|
-| Open | Message codes (OK/HELP/HURT/BOOT and replies): proposed only, see [protocol.md](protocol.md) |
-| Open | Set the Help Box sketch's `GATEWAY_NAME` to `GW1` (it accepts any sender) |
 | Open | Request codes: 16 bits of the packet ID can collide with an old request. Use a workflow-assigned counter? |
 | Open | Should handhelds use Meshtastic preset messages for replies? |
 | Open | What send retry backoff respects airtime on US 915 MHz? |
