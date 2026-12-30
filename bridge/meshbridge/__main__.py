@@ -13,6 +13,23 @@ from meshbridge.bridge import RadioBridge
 
 log = logging.getLogger("bridge")
 
+WATCHDOG_SECONDS = 5
+
+
+def link_alive(iface, port: str | None) -> bool:
+    """False once the device node is gone or the library's reader thread has died."""
+    if port and not os.path.exists(port):
+        return False
+    rx = getattr(iface, "_rxThread", None)
+    return rx is None or rx.is_alive()
+
+
+async def watch_link(iface, port: str | None, lost: asyncio.Event) -> None:
+    """The library does not always publish connection.lost on an unplug."""
+    while link_alive(iface, port):
+        await asyncio.sleep(WATCHDOG_SECONDS)
+    lost.set()
+
 
 async def run(iface, bridge: RadioBridge, lost: asyncio.Event) -> None:
     bridge.loop = asyncio.get_running_loop()
@@ -50,12 +67,14 @@ async def main() -> None:
     )
     lost = asyncio.Event()
     loop = asyncio.get_running_loop()
+    watchdog = asyncio.create_task(watch_link(iface, port, lost))
     pub.subscribe(bridge.on_receive, "meshtastic.receive")
     pub.subscribe(lambda interface=None: loop.call_soon_threadsafe(lost.set), "meshtastic.connection.lost")
     log.info("bridge up on %s, send_text on %s", port or "auto-detected port", config.radio_queue())
     try:
         await run(iface, bridge, lost)
     finally:
+        watchdog.cancel()
         iface.close()
 
 
