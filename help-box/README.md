@@ -48,12 +48,11 @@ Uno and T3 on a breadboard, with another node standing in for the gateway:
 - Box → T3 → mesh: `BOOT`, `OK`, `HELP` and `HURT` arrive as clean text.
 - Mesh → T3 → box: `ACK <code> <n>` stops resends; other text is ignored.
 - Resend with the same number 30 s after an unanswered press.
-- Buzzer and built-in LED.
+- Buzzer beeps and built-in LED patterns, including the blinking as a hold fills.
 
 ## Not tested
 
-- The give-up (red) path and later resends on hardware; covered by the host test only.
-- The hold-fill and give-up blinking on the built-in LED, and the longer beeps.
+- The give-up path and later resends on hardware; covered by the host test only.
 - Roll call, drill and the status messages on hardware; covered by the host test only.
 - The NeoPixel strip, a red LED, `POWER_SENSE_PIN`, an XIAO RP2040 build.
 

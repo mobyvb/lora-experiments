@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Laptop stand-in for the Meshtastic T3 plus the Temporal gateway of the Help Box.
 
-Connect over the RedBoard's USB (sketch built with LINK_OVER_USB 1) or a USB-serial
-adapter wired in place of the T3 (see WIRING.md). Close any serial monitor, then:
+Connect over the Uno's USB, with the sketch built with LINK_OVER_USB 1 (see WIRING.md).
+Close any serial monitor, then:
 
     python sim_gateway.py --list
-    python sim_gateway.py --port /dev/cu.usbserial-XXXX [--baud 9600] [--name GW1]
+    python sim_gateway.py --port /dev/cu.usbmodemXXXX [--baud 9600] [--name GW1]
                           [--ack-delay 1.5] [--no-ack]
 
 --port also accepts any pyserial URL. Press h while running for the keys.
