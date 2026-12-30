@@ -39,7 +39,7 @@ DISPATCH_STATUS_QUERY = "status"
 REQUEST_WINDOW = timedelta(hours=24)
 REQUEST_LIMIT = 50
 DRILL_INPUT_FIELD = "drill"  # RollCallInput field that makes a run a drill
-DRILL_MEMO = "drill"  # set on start, as no query says whether a run is a drill
+DRILL_QUERY = "drill"
 VISITED_SIGNAL = None  # signal recording a coordinator visit
 HOUSEHOLDS_QUERY = "households"  # node -> status, last_press_code, last_press_at, request
 HEALTH_ID = "box-health"
@@ -112,7 +112,6 @@ class TemporalBackend:
         snap.roll_call = m.RollCall(
             active=desc.status == WorkflowExecutionStatus.RUNNING,
             roll_call_id=desc.run_id,
-            drill=bool((await desc.memo()).get(DRILL_MEMO)),
             started_at=desc.start_time,
         )
         # Pinned to the described run so a new roll-call can't mix in.
@@ -123,6 +122,10 @@ class TemporalBackend:
             log.warning("households query failed", exc_info=True)
             snap.notices.append("The gateway didn't answer. Is the workflow worker running?")
             return
+        try:
+            snap.roll_call.drill = bool(await handle.query(DRILL_QUERY, rpc_timeout=RPC_TIMEOUT))
+        except Exception:
+            log.warning("drill query failed", exc_info=True)
         try:
             details = await handle.query(DETAILS_QUERY, rpc_timeout=RPC_TIMEOUT)
         except Exception:
@@ -206,7 +209,6 @@ class TemporalBackend:
                 arg,
                 id=ROLLCALL_ID,
                 task_queue=self._task_queue,
-                memo={DRILL_MEMO: drill},
                 rpc_timeout=RPC_TIMEOUT,
             )
         except WorkflowAlreadyStartedError:

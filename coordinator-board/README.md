@@ -66,7 +66,7 @@ set it in `/etc/mesh/mesh.env`. Never commit a real roster.
 
 | Shown | Source |
 |---|---|
-| Roll-call state and drill flag | `rollcall-active` description and memo |
+| Roll-call state and drill flag | `rollcall-active` description and `drill` query |
 | Tiles: status, last press, linked request | `households` and `details` queries on the roll-call |
 | Help requests | `status` query on each `DispatchRequestWorkflow` from the last day |
 | Box problems | `boxes` query on `box-health` |

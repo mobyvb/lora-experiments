@@ -16,9 +16,6 @@ class FakeDescription:
     run_id = "run"
     start_time = STARTED
 
-    async def memo(self):
-        return {"drill": True}
-
 
 class FakeHandle:
     def __init__(self, queries):
@@ -72,7 +69,6 @@ def test_households_query_maps_to_statuses(tmp_path):
     assert a.last_press == datetime(2026, 1, 1, 0, 1, tzinfo=timezone.utc)
     assert (b.state, b.request, b.help, b.last_press) == (m.NO_ANSWER, None, None, None)
     assert c.state == m.NONE
-    assert snap.roll_call.drill
 
 
 def test_boxes_query_maps_epoch_seconds_to_datetimes(tmp_path):
@@ -97,5 +93,11 @@ def test_drill_is_set_on_the_roll_call_input(tmp_path):
     asyncio.run(backend.start_roll_call(drill=False))
     (drill, drill_opts), (real, _) = client.started
     assert drill["drill"] is True
-    assert drill_opts["memo"] == {"drill": True}
+    assert "memo" not in drill_opts
     assert "drill" not in real
+
+
+def test_drill_label_comes_from_the_drill_query(tmp_path):
+    client = FakeClient({"households": {}, "details": {}, "boxes": {}, "drill": True})
+    snap = asyncio.run(make(tmp_path, client).snapshot(HOUSEHOLDS))
+    assert snap.roll_call.drill is True
