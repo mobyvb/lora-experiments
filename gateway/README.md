@@ -117,7 +117,11 @@ From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
 
 `./scripts/logs.sh` follows the bridge, worker and board logs.
 `./scripts/restart.sh` restarts the three mesh services and shows their state
-(`--all` adds the dev server).
+(`--all` restarts the dev server first, then the rest).
+
+The dev server registers the search attributes `MeshOfferNode` and
+`MeshVolunteerNode` (`--search-attribute` in `temporal-dev.service`); the
+workflows need them. Check with `temporal operator search-attribute list`.
 
 Settings live in `/etc/mesh/mesh.env` (`RADIO_PORT`, `TEMPORAL_ADDRESS`,
 `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`,
