@@ -149,13 +149,14 @@ D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
 
 ## 8. End-to-end with two Cardputers
 `setup.sh` installs a demo roster: Han Solo is CP-1 (`!02e96640`), Leia Organa
-is CP-2 (`!857853d0`), and CP-2 is also the volunteer and coordinator. Both files
-live in `/opt/mesh/` (`roster.json` for the workflows, `roster.csv` for the
-board); edit them for other nodes. Existing `/etc/mesh/mesh.env` files need
-these two lines added, then a `git pull` and `sudo ./scripts/setup.sh`:
+is CP-2 (`!857853d0`). Both are volunteers and CP-2 is the coordinator. The
+workflows and the board share one roster, `/opt/mesh/roster.csv`; edit it for
+other nodes (columns in `workflows/meshflows/roster.py`). `setup.sh` keeps an
+existing roster in the current format and moves an old-format one to
+`roster.csv.bak`. An existing `/etc/mesh/mesh.env` needs this line, then a
+`git pull` and `sudo ./scripts/setup.sh`:
 ```
-ROSTER_PATH=/opt/mesh/roster.json
-BOARD_ROSTER=/opt/mesh/roster.csv
+ROSTER_PATH=/opt/mesh/roster.csv
 ```
 1. Both Cardputers on, on the `mesh-lab` channel, within range of the gateway T3.
 2. Open the board at `http://<mini-pc-ip>:8080` and press **Start drill**, then
