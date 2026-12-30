@@ -49,6 +49,8 @@ Troubleshooting:
 - **"The port is already open" in the flasher:** reload the page and close other tabs or
   programs using the port. The log stopping at "Hard resetting via RTS pin" is normal:
   replug the device without G0.
+- **`Device not configured` from the CLI on macOS:** use the `/dev/cu.usb*` path, not
+  `/dev/tty.usb*`.
 - **`Resource busy` from the CLI:** a browser flasher tab or another program still holds the
   port. Disconnect or close it.
 - The T3 v1.6.1 has only a reset button, so the on-screen menus are unusable; use the CLI.
@@ -70,7 +72,7 @@ meshtastic --set device.role CLIENT
 meshtastic --set-owner "t3-gw"                 # and --set-owner-short
 ```
 
-Names: `t3-gw`, `t3-relay`, `t3-spare`, `cp-1`, `cp-2`, `cp-3`.
+Names: `t3-gw`, `t3-relay`, `t3-help`, `t3-spare`, `cp-1`, `cp-2`, `cp-3`.
 
 **Proposed, not confirmed:** fix the gateway T3's short name to `GW1` so Help
 Boxes can recognise it. Short names are 4 characters max; other nodes need
@@ -197,7 +199,7 @@ Caveats:
 |---|---|---|---|---|---|---|
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
 | T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
-| T3-3 | T3 v1.6.1 | ? | ? | `!?` | | Help Box radio (likely) |
+| T3-3 | T3 v1.6.1 | ? | 2.7.26 | `!06d842b4` | t3-help | Help Box radio |
 | CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Walker for range tests |
 | CP-2 | Cardputer-ADV build | n/a | 2.7.22 | `!857853d0` | cp-2 | |
 | CP-3 | Cardputer-ADV build | n/a | 2.7.22 | `!857627cc` | cp-3 | |
