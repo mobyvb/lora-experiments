@@ -199,7 +199,7 @@ Caveats:
 |---|---|---|---|---|---|---|
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
 | T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
-| T3-3 | T3 v1.6.1 | ? | 2.7.26 | `!06d842b4` | t3-help | Help Box radio |
+| T3-3 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d842b4` | t3-help | Help Box radio |
 | CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Walker for range tests |
 | CP-2 | Cardputer-ADV build | n/a | 2.7.22 | `!857853d0` | cp-2 | |
 | CP-3 | Cardputer-ADV build | n/a | 2.7.22 | `!857627cc` | cp-3 | |
