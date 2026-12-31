@@ -4,11 +4,16 @@ import random
 from meshflows import models as m
 from meshflows.simulator import SimNode, replies, volunteer
 from meshflows.health import record_heard
-from meshflows.workflows import BoxHealthWorkflow, DispatchRequestWorkflow, RollCallWorkflow
+from meshflows.workflows import (
+    BoxHealthWorkflow, DispatchRequestWorkflow, HouseholdCheckWorkflow, RollCallWorkflow,
+)
 
 from conftest import rig
 
 QUIET = {"!coord": SimNode(), "!res1": SimNode()}
+
+
+ROSTER_H2 = m.Household("h2", "Two", "!h2", 0.0, 0.0)
 
 
 async def run_dispatch(r, packet_id=None, **kw):
@@ -384,3 +389,34 @@ async def test_bare_replies_with_several_open_requests_ask_for_a_code(env):
             await asyncio.sleep(0.5)
             assert await r.route("!v1", "DONE", 15) == "signaled"
             assert (await second.result()).status == m.COMPLETED
+
+
+async def test_reply_during_a_slow_ping_is_acted_on_at_once(env):
+    nodes = {**QUIET, "!h2": SimNode(ack_delay=3)}  # the ping's radio ack is slow
+    async with rig(env, nodes, reply_timeout=30) as r:
+        async with r.mesh_worker():
+            handle = await r.client.start_workflow(
+                HouseholdCheckWorkflow.run,
+                m.HouseholdInput(ROSTER_H2, r.tuning, r.rc_id),
+                id=f"check-{r.rc_id}", task_queue=r.mesh_queue,
+            )
+            await asyncio.sleep(0.5)
+            await handle.signal(HouseholdCheckWorkflow.reply, m.Msg("!h2", 1, m.OK))
+            result = await asyncio.wait_for(handle.result(), 2)
+    assert result.status == m.OK and result.pings == 1
+
+
+async def test_answer_during_a_slow_offer_is_acted_on_at_once(env):
+    nodes = {**QUIET, "!v1": SimNode(ack_delay=3), "!v2": SimNode(), "!v3": SimNode()}
+    async with rig(env, nodes, offer_timeout=30) as r:
+        async with r.mesh_worker():
+            _, handle = await run_dispatch(r)
+            await offers_out(r, "!v1", 1)
+            await asyncio.sleep(0.3)
+            assert await r.route("!v1", "Y", 5) == "signaled"
+            for _ in range(30):
+                status = await handle.query(DispatchRequestWorkflow.status)
+                if status["volunteer"]:
+                    break
+                await asyncio.sleep(0.05)
+    assert status["volunteer"] == "v1"

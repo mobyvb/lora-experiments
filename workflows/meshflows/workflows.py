@@ -1,5 +1,6 @@
 import asyncio
 import zlib
+from collections.abc import Callable
 from datetime import timedelta
 
 from temporalio import workflow
@@ -11,20 +12,44 @@ with workflow.unsafe.imports_passed_through():
     from meshflows import models as m
 
 
+def _start_send(node: str, text: str, t: m.Tuning) -> workflow.ActivityHandle:
+    return workflow.start_activity(
+        "send_text",
+        args=[node, text],
+        task_queue=t.radio_queue,
+        start_to_close_timeout=timedelta(seconds=t.send_timeout),
+        cancellation_type=workflow.ActivityCancellationType.TRY_CANCEL,
+        retry_policy=RetryPolicy(
+            initial_interval=timedelta(seconds=t.send_initial_backoff),
+            maximum_interval=timedelta(seconds=t.send_max_backoff),
+            maximum_attempts=t.send_attempts,
+        ),
+    )
+
+
 async def send_text(node: str, text: str, t: m.Tuning) -> bool:
     """Calls send_text on the radio queue; False once its retries are exhausted."""
     try:
-        await workflow.execute_activity(
-            "send_text",
-            args=[node, text],
-            task_queue=t.radio_queue,
-            start_to_close_timeout=timedelta(seconds=t.send_timeout),
-            retry_policy=RetryPolicy(
-                initial_interval=timedelta(seconds=t.send_initial_backoff),
-                maximum_interval=timedelta(seconds=t.send_max_backoff),
-                maximum_attempts=t.send_attempts,
-            ),
-        )
+        await _start_send(node, text, t)
+        return True
+    except ActivityError:
+        workflow.logger.warning("send to %s failed after retries", node)
+        return False
+
+
+async def send_until(node: str, text: str, t: m.Tuning, interrupted: Callable[[], bool]) -> bool:
+    """Like send_text, but cancels the send as soon as interrupted() is true (True then)."""
+    handle = _start_send(node, text, t)
+    await workflow.wait_condition(lambda: handle.done() or interrupted())
+    if not handle.done():
+        handle.cancel()
+        try:
+            await handle
+        except (asyncio.CancelledError, ActivityError):
+            pass
+        return True
+    try:
+        await handle
         return True
     except ActivityError:
         workflow.logger.warning("send to %s failed after retries", node)
@@ -85,7 +110,9 @@ class HouseholdCheckWorkflow:
         pings = 0
         while self._reply is None and pings < t.max_pings:
             pings += 1
-            if not await send_text(h.node, ping_text(h, inp.roll_call_id, inp.drill), t):
+            if not await send_until(
+                h.node, ping_text(h, inp.roll_call_id, inp.drill), t, lambda: self._reply is not None
+            ):
                 continue
             try:
                 await workflow.wait_condition(
@@ -307,7 +334,9 @@ class DispatchRequestWorkflow:
                 continue
             self._offered_to, self._answer = v.node, None
             workflow.upsert_search_attributes([m.OFFER_NODE.value_set(v.node)])
-            if not await send_text(v.node, f"Request {code}: {what}. Reply Y or N", t):
+            if not await send_until(
+                v.node, f"Request {code}: {what}. Reply Y or N", t, lambda: self._answer is not None
+            ):
                 continue
             self._offered.append(v.id)
             try:

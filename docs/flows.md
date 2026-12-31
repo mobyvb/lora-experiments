@@ -49,7 +49,7 @@ sequenceDiagram
       B->>RC: route_inbound, signal reply
       RC->>HC: signal reply
     end
-    Note over HC: wait up to 30 s for the reply
+    Note over HC: wait up to 30 s for the reply<br/>(a reply during the send cancels the send)
   end
   opt silent (ESCALATED), HELP or HURT
     HC->>HC: start child DispatchRequestWorkflow<br/>req-#lt;code#gt;, signal requested
