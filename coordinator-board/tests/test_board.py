@@ -19,16 +19,21 @@ def client():
 
 def test_board_has_a_tile_with_a_word_per_household(client):
     tiles = client.get("/api/board").json()["tiles"]
-    assert len(tiles) == 5
+    assert len(tiles) == 4
     assert all(t["word"] for t in tiles)
-    assert tiles[4]["word"] == "RADIO SILENT"
+    assert tiles[3]["word"] == "NO ANSWER"
 
 
-def test_health_lists_silent_and_low_battery_radios(client):
+def test_health_lists_silent_and_low_battery_radios(tmp_path):
+    # The stub's silent script is the fifth, one more than the sample crew.
+    path = tmp_path / "roster.csv"
+    path.write_text(ROSTER.read_text() + "!h5,household,box,Oak St 5,,,,,,\n")
+    client = TestClient(create_app(StubBackend(), RosterFile(path), "stub"))
+    assert client.get("/api/board").json()["tiles"][4]["word"] == "RADIO SILENT"
     health = client.get("/api/board").json()["health"]
     assert [(p["name"], p["message"]) for p in health] == [
-        ("R2-D2", "Battery 22%"),
-        ("Lando Calrissian", "Not heard for 9 hours"),
+        ("Chewbacca", "Battery 22%"),
+        ("Oak St 5", "Not heard for 9 hours"),
     ]
 
 

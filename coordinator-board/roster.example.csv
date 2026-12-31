@@ -1,7 +1,5 @@
-node,role,device,household,address,people,notes,lat,lon
-!h1,household,box,Han Solo,Cockpit - left seat,Captain,Says he has a bad feeling about this,,
-!h2,household,cardputer,Leia Organa,Smuggler's hold,Passenger,Will tell you what to do whether you ask or not,,
-!h3,household,box,Luke Skywalker,Gunnery well,Gunner,Pilot at heart; keep him off the quad lasers when tired,,
-!h4,household,box,R2-D2,Engine room,Astromech,Beeps instead of answering,,
-!h5,household,box,Lando Calrissian,Dejarik lounge,Former owner,Last seen heading for Cloud City,,
-!v1,volunteer;coordinator;technical,cardputer,,Maintenance bay,Chewbacca,,,
+node,role,device,household,address,people,notes,lat,lon,radio
+!h1,household;volunteer,cardputer,Han Solo,Cockpit - left seat,Captain,Says he has a bad feeling about this,,,cp-1
+!h2,household;volunteer;coordinator,cardputer,Leia Organa,Smuggler's hold,Passenger,Will tell you what to do whether you ask or not,,,cp-2
+!h3,household,cardputer,Luke Skywalker,Gunnery well,Gunner,Pilot at heart; keep him off the quad lasers when tired,,,cp-3
+!h4,household,box,Chewbacca,Cockpit - right seat,Co-pilot,Roars first; asks questions later,,,t3-help

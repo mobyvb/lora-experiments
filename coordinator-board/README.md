@@ -4,6 +4,9 @@ A local web page for the neighbourhood coordinator: one tile per household
 (OK / needs help / injured / no answer / radio silent), help requests, device
 problems, and buttons to start or cancel a roll-call or a drill, cancel a help
 request, and mark a household visited. It refreshes every 5 seconds.
+**Reset board** terminates the running roll-call and requests and hides earlier
+runs. Each card shows the radio name, node ID and whether the person can assist,
+and a notice appears when the radio isn't connected.
 
 ## Run it on a laptop (fake data, no radio or Temporal needed)
 
@@ -23,7 +26,7 @@ Needs the dev server and the `meshflows` workflow worker running
 (see [../workflows/README.md](../workflows/README.md)).
 
 ```bash
-BOARD_BACKEND=temporal .venv/bin/python -m board
+BOARD_BACKEND=temporal BOARD_ROSTER=../workflows/meshflows/roster.example.csv .venv/bin/python -m board
 ```
 
 ## On the gateway (mini PC)
@@ -32,11 +35,7 @@ The gateway runs `mesh-coordinator-board.service`, which starts
 `/opt/mesh/bin/coordinator-board` as user `mesh` with `/etc/mesh/mesh.env`
 (see [../gateway/README.md](../gateway/README.md)).
 
-1. Copy this folder to `/opt/mesh/coordinator-board`.
-2. Into `/opt/mesh/venv`: `pip install /opt/mesh/coordinator-board`
-   (or from the wheelhouse when offline).
-3. `install -m 0755 -o mesh -g mesh bin/coordinator-board /opt/mesh/bin/`
-4. `sudo systemctl restart mesh-coordinator-board`
+After `git pull`, re-run `sudo ./gateway/scripts/setup.sh`.
 
 Then open `http://<mini-pc-ip>:8080` from a phone on the gateway's Wi-Fi.
 
@@ -48,13 +47,16 @@ Then open `http://<mini-pc-ip>:8080` from a phone on the gateway's Wi-Fi.
 | `COORDINATOR_PORT` / `BOARD_PORT` | 8080 | port |
 | `BOARD_HOST` | 0.0.0.0 | listen address |
 | `BOARD_ROSTER` | `roster.example.csv` here | roster CSV |
+| `RADIO_TASK_QUEUE` | `radio-gw1` | queue checked for the radio notice |
 | `BOARD_STATE` | `board-state.json` (launcher: `/opt/mesh/coordinator-board-state.json`) | visited marks |
 | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE` | localhost:7233, default, mesh-workflows | Temporal |
+
+No authentication: keep port 8080 on a trusted LAN.
 
 ## Roster
 
 One CSV keyed by node ID, shared with the workflows (`/opt/mesh/roster.csv` on the
-gateway): `node,role,device,household,address,people,notes,lat,lon`. The board shows
+gateway): `node,role,device,household,address,people,notes,lat,lon,radio`. The board shows
 a tile for each node with the `household` role (join several roles with `;`), named
 from `household`. It re-reads the file when it changes.
 
@@ -71,6 +73,7 @@ set it in `/etc/mesh/mesh.env`. Never commit a real roster.
 | Help requests | `status` query on each `DispatchRequestWorkflow` from the last day |
 | Device problems | `boxes` query on `box-health` |
 | Visited marks | `BOARD_STATE` file |
+| Radio-not-connected notice | pollers on `radio-gw1` (describe task queue) |
 
 A drill never pages volunteers; a silent household ends as NO ANSWER. A drill
 started outside the board is not labelled as one.
