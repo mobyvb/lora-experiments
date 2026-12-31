@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Log every packet received by a Meshtastic radio to CSV.
 
-Precursor to the radio bridge: the same receive callback later turns packets
-into Temporal signals. Usage:
+Used for link and range tests; plot_map.py maps the output. Usage:
     python packet_logger.py [--port /dev/cu.usbserial-XXXX] [--out packets.csv]
 """
 import argparse

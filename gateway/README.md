@@ -8,12 +8,11 @@ no-internet test (C), the power-pull test (B), and the T3 on `/dev/t3-gw1` via
 Files used: `config/`, `scripts/` in this folder. OS choice:
 [os-decision.md](os-decision.md).
 
-`setup.sh` installs the real radio bridge (`meshbridge`), workflow worker
+`setup.sh` installs the radio bridge (`meshbridge`), workflow worker
 (`meshflows`) and coordinator board into `/opt/mesh/venv`.
 
-## 0. Prepare (this Mac)
-- Download Ubuntu Server 24.04 LTS ISO onto the Ventoy stick (or use the
-  Ubuntu 24 ISO already there).
+## 0. Prepare
+- Write the Ubuntu Server 24.04 LTS ISO to a USB stick.
 - Plan to clone the repo on the mini PC after first boot (it needs internet
   then): `git clone https://github.com/mobyvb/lora-experiments`. `setup.sh`
   installs from the checkout, so run it from `gateway/` inside the clone.
@@ -29,7 +28,7 @@ needs to be plugged into the mini PC/laptop after flashing.
 - Boot order: internal SSD first after install.
 
 ## 2. Install
-- Boot the Ventoy stick, pick Ubuntu. Wipe the internal disk, default
+- Boot the USB stick. Wipe the internal disk, default
   ext4 layout, no LVM encryption (unattended boot must not need a passphrase).
 - Create your admin user; hostname `gateway1`; enable **OpenSSH server**.
 - Connect Ethernet (online for the install). After first boot:
@@ -84,13 +83,13 @@ until step 4; with no radio, treat the other checks as the pass criteria.)
    sudo ./scripts/make-udev-rule.sh /dev/ttyUSB0 t3-gw1   # or /dev/ttyACM0
    ```
    It prints vendor:product and serial. The gateway T3 is a CH9102
-   (`1a86:55d4`, serial `58DD013553` as read on the Mac), so on Linux expect
+   (`1a86:55d4`), so on Linux expect
    `/dev/ttyACM0`. Its serial looks unique, so add `--by-serial` to keep the
-   name when the T3 changes port (other boards: check their serials differ). Report these
-   back: if serial is unique per board it can be used instead of the port.
+   name when the T3 changes port (other boards: check their serials differ).
 3. Confirm: `ls -l /dev/t3-gw1` points at the tty and group is dialout.
-4. Unplug and replug, then reboot, and confirm the link returns. Moving the
-   T3 to another port intentionally breaks the name (re-run the script).
+4. Unplug and replug, then reboot, and confirm the link returns. Without
+   `--by-serial`, moving the T3 to another port intentionally breaks the name
+   (re-run the script).
 5. Restart the bridge: `sudo systemctl restart mesh-radio-bridge` and watch
    `journalctl -u mesh-radio-bridge -f`.
 
@@ -127,8 +126,9 @@ database (`setup.sh` and `restart.sh --all` run it). Check with
 
 Settings live in `/etc/mesh/mesh.env` (`RADIO_PORT`, `TEMPORAL_ADDRESS`,
 `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`,
-`ACK_TIMEOUT`, `ACCEPT_IMPLICIT_ACK`, `COORDINATOR_PORT`). After a
-`git pull`, re-run `setup.sh`. Logs: `journalctl -u <unit> -f`.
+`ACK_TIMEOUT`, `ACCEPT_IMPLICIT_ACK`, `COORDINATOR_PORT`, `ROSTER_PATH`,
+`BOARD_ROSTER`). After a `git pull`, re-run `setup.sh`. Logs:
+`journalctl -u <unit> -f`.
 
 ## 7. Acceptance tests (the "done" criteria)
 Needs no radios: A, B and C. Only D needs the T3.
@@ -152,7 +152,7 @@ C. **No internet.** Disconnect the router's WAN (or `sudo ip route del
 D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
    pre-check and retry; replug, it recovers without manual action.
 
-## 8. End-to-end with two Cardputers
+## 8. End-to-end demo
 `setup.sh` installs a demo roster: Han Solo is CP-1 (`!02e96640`), Leia Organa
 is CP-2 (`!857853d0`), Luke Skywalker is CP-3 (`!857627cc`), and Chewbacca is
 the Help Box T3 (`!06d842b4`). Han and Leia are volunteers and CP-2 is the
@@ -160,18 +160,16 @@ coordinator. The workflows and the board share one roster,
 `/opt/mesh/roster.csv` (columns in `workflows/meshflows/roster.py`, plus
 `radio`: the short name the board shows on each card next to the node ID).
 
-To change the crew, edit `gateway/config/demo-roster.csv`, `git pull` on the
-mini PC, and run `./gateway/scripts/install-roster.sh`. It replaces the roster
-(old copy kept as `roster.csv.bak`) and restarts the services. `setup.sh` keeps
-an existing current-format roster and moves an old-format one to
-`roster.csv.bak`. An existing `/etc/mesh/mesh.env` needs this line, then a
-`git pull` and `sudo ./scripts/setup.sh`:
-```
-ROSTER_PATH=/opt/mesh/roster.csv
-```
-1. Both Cardputers on, on the `mesh-lab` channel, within range of the gateway T3.
-2. Open the board at `http://<mini-pc-ip>:8080` and press **Start drill**, then
-   **Start roll-call**.
+`./gateway/scripts/install-roster.sh` installs the demo roster (it replaces the
+roster, keeps `roster.csv.bak` and restarts the services). For a real roster, edit
+`/opt/mesh/roster.csv` on the mini PC (never commit real rosters) and run
+`./gateway/scripts/restart.sh`.
+
+1. Power the Cardputers and the Help Box, on the `mesh-lab` channel and within
+   range of the gateway T3 (sends go one at a time, so an offline device delays the
+   rest).
+2. Open the board at `http://<mini-pc-ip>:8080` and press **Start drill**, wait for it
+   to finish, then press **Start roll-call**.
 3. Each Cardputer receives a DM; reply `OK` (or `HELP water`) on the keyboard.
 4. Watch the tiles change, and the workflow under `http://<mini-pc-ip>:8233`.
    Leave one Cardputer silent to see the re-ping and the escalation text.
@@ -182,7 +180,6 @@ Radio and workflow logs: `journalctl -u mesh-radio-bridge -u mesh-workflow-worke
 | Machine | Role |
 |---|---|
 | Beelink (Ubuntu) + T3 #1 | Primary gateway: dev server, workflow worker, bridge on `radio-gw1`. |
-| Personal Ubuntu laptop | Second gateway: **not implemented.** Would run the bridge with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink, but no workflow code retries through `radio-gw2`. Needs a spare T3 (two more are planned) plus workflow support. The server is not redundant: the SQLite dev server is single-host. |
 | Work Mac | Development only (simulated radio, own throwaway dev server). Sleeps and roams, so not a gateway. |
 
 ## No internet
@@ -197,9 +194,8 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 
 | Item | Note |
 |---|---|
-| T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`); same IDs on macOS and Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
-| `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
-| Second-gateway failover | Not implemented. The worker reads `RADIO_TASK_QUEUE` and `WORKFLOW_TASK_QUEUE`, but workflows always send on the default radio queue. |
+| T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`); same IDs on macOS and Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
+| Second gateway | Not implemented; the SQLite dev server is single-host. |
 
 macOS only: if the `temporal` CLI returns an oauth error against a local server
 (a config profile causes it), prefix the command with

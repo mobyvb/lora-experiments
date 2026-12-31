@@ -58,7 +58,7 @@ Troubleshooting:
 
 **Record each radio's node ID right after flashing.** `meshtastic --info` prints it
 as `!xxxxxxxx` (the `"id"` under `Owner`/`My info`); copy it into the inventory
-below. The roster and the Help Box gateway check need the real IDs.
+below. The roster needs the real IDs.
 
 ## 2. Common config
 
@@ -73,7 +73,7 @@ meshtastic --set device.role CLIENT
 meshtastic --set-owner "t3-gw"                 # and --set-owner-short
 ```
 
-Names: `t3-gw`, `t3-relay`, `t3-help`, `t3-spare`, `cp-1`, `cp-2`, `cp-3`.
+Names: `t3-gw`, `t3-relay`, `t3-help`, `cp-1`, `cp-2`, `cp-3`.
 
 The gateway T3's short name is `GW1`. Short names are 4 characters max; other
 nodes need distinct ones.
@@ -219,7 +219,7 @@ Caveats:
 | T3 frequency variants | all three T3s are the combined 868/915 board; run as region US |
 | Cardputer to Cardputer messaging | works (cp-1, cp-2, cp-3) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
-| Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were about 1 to 2 blocks in one direction and a low-lying field in another. All links direct (0 hops). Edge links were intermittent between walks. |
-| Range limit | Looks set by the gateway end (ground-level clutter) more than the walker's elevation; a hill did not help. A car run is unnecessary: signal was lost on foot. |
+| Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were 1 to 2 blocks away. All links direct (0 hops). Edge links were intermittent between walks. |
+| Range limit | Looks set by the gateway end (ground-level clutter) more than the walker's elevation. A car run is unnecessary: signal was lost on foot. |
 | Position packets | Single-shot, so mostly lost near the edge; texts still arrive (retried) but carry a stale position. Use a phone location track by timestamp for true distances. |
-| Interference | None evident near an electrical substation: noise floor estimate (`rssi - snr`) about -115 to -122 dBm at the far stops. A few early readings were higher. |
+| Interference | No interference observed: noise floor estimate (`rssi - snr`) about -115 to -122 dBm at the far stops. A few early readings were higher. |

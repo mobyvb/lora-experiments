@@ -1,7 +1,7 @@
-# Mini PC OS: recommendation (Moby decides)
+# Mini PC OS: Ubuntu 24.04 LTS
 
-Recommendation: **Ubuntu 24.04 LTS, Server install** (the Ubuntu 24 ISO already
-on Ventoy works too, with the extra desktop packages and sleep targets in the
+Recommendation: **Ubuntu 24.04 LTS, Server install** (the Ubuntu 24 desktop ISO
+works too, with the extra desktop packages and sleep targets in the
 runbook). Headless, no desktop, no snaps needed.
 
 | Option | Verdict | Why |
@@ -17,5 +17,4 @@ Caveats that apply to any choice:
 - Everything is installed while online; the box then runs with no internet.
 - Ubuntu ships `brltty`, which grabs CP210x serial chips and removes
   /dev/ttyUSB0. The runbook removes it.
-- Ubuntu 26.04 LTS may exist by now; 24.04 is chosen only because the ISO is
-  on the Ventoy stick and is mature. Either works with the same runbook.
+- 24.04 is what the runbook is tested on.

@@ -45,7 +45,7 @@ cp -r "$repo/coordinator-board" /opt/mesh/coordinator-board
 chown -R mesh:mesh /opt/mesh/coordinator-board
 install -m 0755 -o mesh -g mesh "$repo/coordinator-board/bin/coordinator-board" /opt/mesh/bin/coordinator-board
 
-# Demo roster (two Cardputers); edit it for your own nodes. A roster in the old column format is kept as .bak.
+# Demo roster; edit it for your own nodes. A roster in the old column format is kept as .bak.
 if [ -f /opt/mesh/roster.csv ] && ! head -1 /opt/mesh/roster.csv | grep -q '^node,role,'; then
   mv /opt/mesh/roster.csv /opt/mesh/roster.csv.bak
 fi
