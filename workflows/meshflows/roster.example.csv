@@ -1,0 +1,10 @@
+node,role,device,household,address,people,notes,lat,lon
+!coord,coordinator,cardputer,,,Coordinator,,37.7760,-122.4180
+!tech,technical,cardputer,,,Tech,,37.7760,-122.4180
+!h1,household,box,Oak St 1,1 Oak St,Ana,,37.7750,-122.4190
+!h2,household,box,Oak St 2,2 Oak St,Bo,,37.7752,-122.4185
+!h3,household,box,Elm Ave 9,9 Elm Ave,Cal,,37.7800,-122.4100
+!h4,household,cardputer,Elm Ave 12,12 Elm Ave,Di,,37.7805,-122.4095
+!v1,volunteer,cardputer,,,Ana,,37.7751,-122.4188
+!v2,volunteer,cardputer,,,Ben,,37.7790,-122.4110
+!v3,volunteer,cardputer,,,Cy,,37.7900,-122.4000

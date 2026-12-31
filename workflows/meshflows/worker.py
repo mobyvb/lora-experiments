@@ -16,7 +16,7 @@ from meshflows.router import route_inbound
 from meshflows.simulator import SimNode, SimRadio, radio_worker, replies, volunteer
 from meshflows.workflows import WORKFLOWS
 
-ROSTER_PATH = Path(__file__).with_name("roster.csv")
+ROSTER_PATH = Path(__file__).with_name("roster.example.csv")
 
 DEMO_TUNING = m.Tuning(reply_timeout=12, offer_timeout=10, send_initial_backoff=1)
 

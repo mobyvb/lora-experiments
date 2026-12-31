@@ -36,7 +36,7 @@ One CSV keyed by node ID, shared with the board (`/opt/mesh/roster.csv`):
 `volunteer`, `coordinator` and `technical`; a node may hold several, joined with `;`.
 `device` is `box` or `cardputer`: boxes get the short `RC <id>` line, Cardputers
 get readable text. The activities re-read the file when it changes. A `.json`
-roster is still accepted. `meshflows/roster.csv` is sample data; keep real rosters
+roster is still accepted. `meshflows/roster.example.csv` is sample data; keep real rosters
 out of git.
 
 ## Production worker
