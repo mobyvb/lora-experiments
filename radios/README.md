@@ -117,6 +117,21 @@ Never write the PSK or channel URL into this repo or your notes.
 - Record quirks (menus only scroll forward, stray keypresses, screen stays on
   while serial is attached).
 
+### T3 as a handheld
+
+The T3 has no keyboard, so a crew member pairs it with the Meshtastic phone app
+over Bluetooth and types there. The T3 joins `mesh-lab` the same way as any node
+(section 3).
+
+```bash
+meshtastic --set bluetooth.enabled true
+meshtastic --set bluetooth.mode RANDOM_PIN     # PIN shows on the T3 screen
+```
+
+Then in the app: scan, pick the T3, enter the PIN. Keep the antenna on and the
+role `CLIENT`. Bluetooth stays off on the Help Box and gateway T3s, which use serial
+and USB.
+
 ## 5. Logger smoke test
 
 ```bash
@@ -138,7 +153,6 @@ One person, fixed nodes left in place, walking with a GPS Cardputer.
 | Node | Setup |
 |---|---|
 | Gateway T3 | On laptop USB, fixed spot: `meshtastic --setlat <lat> --setlon <lon> --setalt <m>` |
-| Relay T3 | On a power bank at the candidate spot, as high as practical, antenna vertical, outdoors or in a window. Set its position the same way. Role `CLIENT` already rebroadcasts. |
 | Walker Cardputer | GPS on, antenna clear of the body (commands below) |
 
 ```bash
@@ -166,31 +180,25 @@ turn it off afterwards on both):
 | Gateway | `meshtastic --set range_test.enabled true` |
 | Both, afterwards | `range_test.sender 0`, `range_test.enabled false` |
 
-Runs, one variable at a time, same route, walker height and orientation:
+Gateway-only run: walk out until packets stop, then about 200 m past last
+contact, logging to `rangeA.csv`. Relay range tests come after v1; Meshtastic
+handles relaying itself.
 
-| Run | Setup | Log |
-|---|---|---|
-| A | Gateway only. Walk out until packets stop, then about 200 m past last contact. | `rangeA.csv` |
-| B | Relay at spot 1 | `rangeB1.csv` |
-| C | Relay at spot 2 | `rangeC1.csv` |
-
-Log per run: date/time, weather, gateway and relay positions and heights, antenna
-type, preset, route. Then:
+Log: date/time, weather, gateway position and height, antenna type, preset, route.
+Then:
 
 ```bash
 python plot_map.py rangeA.csv --out rangeA.html
 ```
 
-Map tiles need internet. Compare the maximum distance of direct points
-(`hops_taken` 0) with relayed ones (`hops_taken` > 0 or `relay_node` not the
-gateway), and SNR against distance.
+Map tiles need internet. Compare the maximum distance of delivered points and SNR
+against distance.
 
 Caveats:
 
 - The logger only records packets the gateway hears.
 - A row's position is the walker's last broadcast: keep the 30 s interval and walk
   under about 1.5 m/s, or a point can be off by up to 45 m.
-- A packet heard both directly and via relay shows as whichever copy arrived first.
 - `hops_taken` needs the sender's `hop_start` (firmware 2.3 or later).
 
 ## Inventory
@@ -198,7 +206,7 @@ Caveats:
 | ID | Type | Variant | Firmware | Node ID | Name | Notes |
 |---|---|---|---|---|---|---|
 | T3-1 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d59fa0` | t3-gw | Gateway |
-| T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Relay |
+| T3-2 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d78300` | t3-relay | Crew member's radio |
 | T3-3 | T3 v1.6.1 | 868/915 combined, run as US | 2.7.26 | `!06d842b4` | t3-help | Help Box radio |
 | CP-1 | Cardputer-ADV build | n/a | 2.7.26 | `!02e96640` | cp-1 | Walker for range tests |
 | CP-2 | Cardputer-ADV build | n/a | 2.7.22 | `!857853d0` | cp-2 | |
@@ -212,7 +220,6 @@ Caveats:
 | Cardputer to Cardputer messaging | works (cp-1, cp-2, cp-3) on `mesh-lab` with `lora.channel_num 103` |
 | Cardputer to T3 messaging | works, both directions, private channel, a few metres apart (SNR about 10, RSSI about -78 dBm) |
 | Max range, gateway only | Texts from cp-1 reached the gateway T3 (in a window, moderately high) at -121 to -135 dBm, SNR down to -16 dB, i.e. the edge of LongFast decode. Farthest points were about 1 to 2 blocks in one direction and a low-lying field in another. All links direct (0 hops). Edge links were intermittent between walks. |
-| Max range, with relay | not yet measured |
-| Range limit | Looks set by the gateway end (ground-level clutter) more than the walker's elevation; a hill did not help. Unconfirmed until a relay at a high spot is tried. A car run is unnecessary: signal was lost on foot. |
+| Range limit | Looks set by the gateway end (ground-level clutter) more than the walker's elevation; a hill did not help. A car run is unnecessary: signal was lost on foot. |
 | Position packets | Single-shot, so mostly lost near the edge; texts still arrive (retried) but carry a stale position. Use a phone location track by timestamp for true distances. |
 | Interference | None evident near an electrical substation: noise floor estimate (`rssi - snr`) about -115 to -122 dBm at the far stops. A few early readings were higher. |
