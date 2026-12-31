@@ -35,8 +35,7 @@ manual restart.
 ```mermaid
 flowchart LR
   subgraph field[Field radios]
-    cp[Cardputer handhelds]
-    relay[Relay T3]
+    cp[Cardputers and crew T3]
     subgraph hb[Help Box]
       btn[Arduino Uno + buttons] <-->|serial| hbt3[T3]
     end
@@ -48,7 +47,7 @@ flowchart LR
     worker[Workflow worker]
     board[Coordinator web page]
   end
-  cp <-->|LoRa| relay <-->|LoRa| gwt3
+  cp <-->|LoRa| gwt3
   hbt3 <-->|LoRa| gwt3
   gwt3 <-->|USB serial| bridge
   bridge <-->|signals / send_text| server
@@ -56,7 +55,8 @@ flowchart LR
   board <--> server
 ```
 
-The radios and handhelds never run Temporal code. Only the bridge owns the serial
+Meshtastic relays messages across hops on its own; this project adds no relay
+logic. The radios and handhelds never run Temporal code. Only the bridge owns the serial
 port.
 
 ## Components
