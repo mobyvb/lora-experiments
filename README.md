@@ -8,7 +8,7 @@ text; Temporal workflows on a gateway machine run the multi-step processes on to
 other on a private channel. The gateway runs on a Beelink with its T3 and comes
 back by itself after a power cut or a replugged radio. Roll-calls and help
 requests have run end to end with two Cardputers
-([gateway/README.md](gateway/README.md#8-end-to-end-with-two-cardputers)). The
+([gateway/README.md](gateway/README.md#8-end-to-end-demo)). The
 Help Box prototype works over the mesh on a breadboard but has not run against
 the gateway yet.
 
@@ -25,10 +25,8 @@ It is overkill for forwarding telemetry, simple reactive rules or single-message
 reliability. On a single gateway box it survives crashes and reboots, not a dead
 disk.
 
-In practice: a roll-call was started while the gateway T3 was unplugged, so its
-send step waited for the radio. The Beelink was then power-cycled. Once it was back up,
-the roll-call resumed by itself and all three Cardputers got their ping, with no
-manual restart.
+A roll-call started with the radio unplugged resumed by itself after the gateway
+was power-cycled.
 
 ## Architecture
 
@@ -83,7 +81,9 @@ hardware is left as an exercise for the reader.
    node on one private channel, test messaging and range:
    [radios/](radios/README.md).
 2. **Gateway machine.** Install Ubuntu 24.04 and the services:
-   [gateway/](gateway/README.md).
+   [gateway/](gateway/README.md). Then replace the node IDs in
+   `/opt/mesh/roster.csv` with your own (`meshtastic --info` shows them), including
+   the Help Box T3 with `device=box`.
 3. **Workflows in simulation.** Run the dev server, worker, demos and tests; no
    radio needed: [workflows/](workflows/README.md).
 4. **Connect the radio bridge.** Plug the gateway T3 into the gateway machine

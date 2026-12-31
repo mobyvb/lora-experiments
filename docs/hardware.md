@@ -34,7 +34,7 @@ Per-radio inventory (variant, firmware, node ID) lives in [radios/README.md](../
 | T3 USB | The gateway T3 is a CH9102 (`1a86:55d4`); others may be CP210x. See [gateway/README.md](../gateway/README.md) |
 | T3 current draw | No published figure found; measure with a USB power meter |
 | Cardputer | Use a T3, not a Cardputer ADV, as gateway: firmware issue #10960 (closed) reports reboots when a USB serial connection drops |
-| Cardputer | Issue #10550 (open at research time): no keyboard lock, so a pocketed unit can send stray text |
+| Cardputer | Issue #10550 (open): no keyboard lock, so a pocketed unit can send stray text |
 
 Cardputer controls, per the M5Stack guide (menus only scroll forward):
 
@@ -49,7 +49,7 @@ Help Box wiring and pins: [help-box/WIRING.md](../help-box/WIRING.md).
 
 ## Range expectations
 
-Planning figures from research. Measured gateway-only range is far shorter: see
+Planning figures. Measured gateway-only range is far shorter: see
 [radios results](../radios/README.md#results). LongFast, stock antennas;
 antenna height matters more than transmit power.
 

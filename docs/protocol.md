@@ -20,7 +20,7 @@ it; see [the gap](#what-the-workflows-do-today).
 
 | Message | Meaning | Box shows |
 |---|---|---|
-| `ACK <code> <n>` | Press recorded in Temporal | Green for 10 s |
+| `ACK <code> <n>` | Press recorded in Temporal | Light solid for 10 s |
 | `RC <id>` (with bell character) | Roll-call is asking | Asking; sound repeats every 30 s until a press |
 | `RCD <id>` | Drill roll-call | Drill pattern, one soft beep |
 | `RC END <id>` | Roll-call closed | Back to idle |
@@ -42,8 +42,8 @@ Format rules:
 |---|---|
 | Minimum gap between sends | 10 s |
 | Sends without ACK | At 0, 30, 90 and 210 s |
-| Give up (red) | 240 s |
-| Late ACK after red | Still turns green |
+| Give up (gave-up pattern) | 240 s |
+| Late ACK after giving up | Still shows the acknowledged pattern (solid) |
 | Later press with a different code | Replaces the pending one, new `<n>` |
 | Same code while pending | Resends now, same `<n>` |
 
@@ -91,7 +91,7 @@ Cardputers send free text:
 
 | Message | From | Routed to |
 |---|---|---|
-| `OK`, `HELP <need>`, `HURT` | Household | `rollcall-active` |
+| `OK`, `HELP <need>`, `HURT` | Household | `rollcall-active`; with no roll-call running, `HELP` and `HURT` start a new `req-<code>` and `OK` is only recorded |
 | `NEED <what>` | Anyone | New `req-<code>` |
 | `Y`, `N` | Volunteer with an offer out | The request offering to that sender |
 | `DONE` | Volunteer with an assigned request | The request assigned to that sender |
@@ -102,8 +102,7 @@ attributes (`MeshOfferNode`, `MeshVolunteerNode`). With no match the reply is
 ignored. With several open requests the sender is texted the codes and must
 reply `Y <code>`, `N <code>` or `DONE <code>`, which always works.
 
-The research notes also propose that Cardputers send the box codes as preset
-messages, so the bridge parses one vocabulary. Open.
+Open: Cardputers could send the box codes as preset messages.
 
 ## What the workflows do today
 
@@ -111,6 +110,7 @@ messages, so the bridge parses one vocabulary. Open.
 |---|---|---|
 | Roll-call ping to a box | `RC <id>` without the bell character | With the bell |
 | Pings | 2, then escalate | Resend until answered or deadline |
+| `HURT` priority | Same as `HELP` in workflows | Top priority |
 | Second reply from a household | A HELP or HURT after OK starts a request; other repeats ignored | Later press wins |
 | `RC END` | None | Required |
 | Requester feedback | Free-text sentences | `COMING`, `STILL LOOKING`, `DONE` |

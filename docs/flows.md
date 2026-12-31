@@ -19,7 +19,7 @@ flowchart LR
   bridge <-->|"polls radio-gw1"| server
   bridge -->|"signal, signal-with-start,<br/>list_workflows"| server
   worker <-->|"polls mesh-workflows"| server
-  board <-->|"start, query, list,<br/>terminate (Reset)"| server
+  board <-->|"start, query, list,<br/>terminate (Cancel, Reset)"| server
 ```
 
 In the diagrams below, an arrow from a workflow to a radio is a `send_text` activity on `radio-gw1`, sent by the bridge as a direct message through the gateway T3.
@@ -49,7 +49,7 @@ sequenceDiagram
       B->>RC: route_inbound, signal reply
       RC->>HC: signal reply
     end
-    Note over HC: wait up to 30 s for the reply<br/>(a reply during the send cancels the send)
+    Note over HC: wait up to 30 s for the reply<br/>(a reply stops the wait and further retries; a send already on air still finishes)
   end
   opt silent (ESCALATED), HELP or HURT
     HC->>HC: start child DispatchRequestWorkflow<br/>req-#lt;code#gt;, signal requested
@@ -61,6 +61,7 @@ sequenceDiagram
 - The request outlives the roll-call (parent close policy `ABANDON`) and continues as in [scenario 2](#2-help-request-with-bare-replies). A silent household is sent no request updates.
 - A HELP or HURT from a household that already answered OK also starts a request while the roll-call is running.
 - The board reads the `households`, `details` and `drill` queries. **Reset board** terminates the running roll-call (and with it the household checks) and every running `DispatchRequestWorkflow`, and hides earlier runs. It leaves `box-health` running.
+- **Cancel roll-call** terminates the roll-call and its household checks. No summary is texted, and help requests it started keep running. **Cancel request** terminates one request.
 
 ## 2. Help request with bare replies
 
