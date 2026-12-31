@@ -101,3 +101,39 @@ def test_drill_label_comes_from_the_drill_query(tmp_path):
     client = FakeClient({"households": {}, "details": {}, "boxes": {}, "drill": True})
     snap = asyncio.run(make(tmp_path, client).snapshot(HOUSEHOLDS))
     assert snap.roll_call.drill is True
+
+
+class FakePoller:
+    def __init__(self, age):
+        from google.protobuf.timestamp_pb2 import Timestamp
+
+        self.last_access_time = Timestamp()
+        self.last_access_time.FromDatetime(datetime.now(timezone.utc) - age)
+
+
+class FakeService:
+    def __init__(self, pollers):
+        self.pollers = pollers
+
+    async def describe_task_queue(self, request, **kwargs):
+        from types import SimpleNamespace
+
+        assert request.task_queue.name == "radio-gw1"
+        return SimpleNamespace(pollers=self.pollers)
+
+
+def radio_notices(tmp_path, pollers):
+    from datetime import timedelta
+
+    client = FakeClient({"households": {}, "boxes": {}})
+    client.workflow_service = FakeService([FakePoller(timedelta(seconds=s)) for s in pollers])
+    return asyncio.run(make(tmp_path, client).snapshot(HOUSEHOLDS)).notices
+
+
+def test_radio_notice_when_nothing_polls_the_radio_queue(tmp_path):
+    assert any("radio" in n for n in radio_notices(tmp_path, []))
+    assert any("radio" in n for n in radio_notices(tmp_path, [600]))
+
+
+def test_no_radio_notice_while_the_bridge_polls(tmp_path):
+    assert not any("radio" in n for n in radio_notices(tmp_path, [10]))

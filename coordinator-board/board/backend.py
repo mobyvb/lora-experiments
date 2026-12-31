@@ -34,6 +34,7 @@ def make_backend(
     namespace: str = "default",
     state_path: str = "board-state.json",
     task_queue: str | None = None,
+    radio_queue: str | None = None,
 ) -> Backend:
     """Build the backend called `name`."""
     if name == "stub":
@@ -43,5 +44,5 @@ def make_backend(
     if name == "temporal":
         from board.temporal_backend import TemporalBackend
 
-        return TemporalBackend(address, namespace, state_path, task_queue)
+        return TemporalBackend(address, namespace, state_path, task_queue, radio_queue)
     raise ValueError(f"Unknown backend: {name!r} (use 'stub' or 'temporal')")

@@ -109,6 +109,8 @@ def build_board(roster: list[m.Household], snap: m.Snapshot, now: datetime) -> d
                 "address": h.address,
                 "people": h.people,
                 "notes": h.notes,
+                "radio": h.radio,
+                "can_assist": h.can_assist,
                 "state": state,
                 "word": WORDS[state],
                 "last_press": status.last_press.isoformat() if status.last_press else None,

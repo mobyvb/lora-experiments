@@ -12,6 +12,9 @@ from temporalio.client import (
     WorkflowExecutionDescription,
     WorkflowExecutionStatus,
 )
+from temporalio.api.enums.v1 import TaskQueueType
+from temporalio.api.taskqueue.v1 import TaskQueue
+from temporalio.api.workflowservice.v1 import DescribeTaskQueueRequest
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -33,6 +36,8 @@ def roll_call_id(now: float) -> str:
 ROLLCALL_WORKFLOW = "RollCallWorkflow"
 ROLLCALL_ID = "rollcall-active"
 TASK_QUEUE = "mesh-workflows"
+RADIO_QUEUE = "radio-gw1"
+RADIO_POLL_MAX_AGE = timedelta(minutes=2)  # the bridge polls its queue while it holds the T3
 DETAILS_QUERY = "details"  # node -> free text sent with HELP or HURT
 DISPATCH_WORKFLOW = "DispatchRequestWorkflow"
 DISPATCH_STATUS_QUERY = "status"
@@ -69,9 +74,15 @@ class TemporalBackend:
     """Reads and starts roll-calls on the gateway's Temporal server."""
 
     def __init__(
-        self, address: str, namespace: str, state_path: str, task_queue: str | None = None
+        self,
+        address: str,
+        namespace: str,
+        state_path: str,
+        task_queue: str | None = None,
+        radio_queue: str | None = None,
     ) -> None:
         self._task_queue = task_queue or TASK_QUEUE
+        self._radio_queue = radio_queue or RADIO_QUEUE
         self._address = address
         self._namespace = namespace
         self._state_path = Path(state_path)
@@ -100,7 +111,10 @@ class TemporalBackend:
         await self._connect()
         # Concurrent, so a missing worker costs one timeout rather than one per source.
         await asyncio.gather(
-            self._add_roll_call(snap, roster), self._add_requests(snap), self._add_health(snap)
+            self._add_roll_call(snap, roster),
+            self._add_requests(snap),
+            self._add_health(snap),
+            self._add_radio(snap),
         )
         m.apply_requests(snap)
         return snap
@@ -141,6 +155,24 @@ class TemporalBackend:
             detail = details.get(h.node, "")[:80]
             status.help = f"{line}: {detail}" if line and detail else line or detail or None
             status.visited = h.node in visited
+
+    async def _add_radio(self, snap: m.Snapshot) -> None:
+        """Notice when nothing is polling the radio queue, i.e. the bridge has lost the T3."""
+        request = DescribeTaskQueueRequest(
+            namespace=self._namespace,
+            task_queue=TaskQueue(name=self._radio_queue),
+            task_queue_type=TaskQueueType.TASK_QUEUE_TYPE_ACTIVITY,
+        )
+        try:
+            reply = await self._client.workflow_service.describe_task_queue(
+                request, timeout=RPC_TIMEOUT
+            )
+        except Exception:
+            log.warning("describing the radio queue failed", exc_info=True)
+            return
+        cutoff = datetime.now(timezone.utc) - RADIO_POLL_MAX_AGE
+        if not any(p.last_access_time.ToDatetime(timezone.utc) > cutoff for p in reply.pollers):
+            snap.notices.append("The radio isn't connected. Check the T3's USB cable and power.")
 
     async def _add_health(self, snap: m.Snapshot) -> None:
         handle = self._client.get_workflow_handle(HEALTH_ID)

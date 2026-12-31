@@ -135,3 +135,11 @@ def test_roster_reloads_on_change_and_keeps_the_last_good_one(tmp_path):
     board = client.get("/api/board").json()
     assert len(board["tiles"]) == 2
     assert any("roster" in n for n in board["notices"])
+
+
+def test_roster_radio_name_reaches_the_tile(tmp_path):
+    path = tmp_path / "roster.csv"
+    path.write_text("node,role,household,radio\n!a,household;volunteer,Han,cp-1\n!b,household,Leia,\n")
+    houses = m.load_roster(path)
+    assert [h.radio for h in houses] == ["cp-1", ""]
+    assert [h.can_assist for h in houses] == [True, False]

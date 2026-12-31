@@ -20,6 +20,7 @@ def main() -> None:
         namespace=env("TEMPORAL_NAMESPACE", "default"),
         state_path=env("BOARD_STATE", "board-state.json"),
         task_queue=env("WORKFLOW_TASK_QUEUE"),
+        radio_queue=env("RADIO_TASK_QUEUE"),
     )
     roster = RosterFile(env("BOARD_ROSTER", DEFAULT_ROSTER))
     uvicorn.run(

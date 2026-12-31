@@ -42,6 +42,8 @@ class Household:
     address: str
     people: str
     notes: str
+    radio: str = ""  # short name of the radio, e.g. cp-1
+    can_assist: bool = False  # also holds the volunteer role
 
 
 @dataclass
@@ -130,7 +132,8 @@ def load_roster(path: str | Path) -> list[Household]:
         for row in reader:
             row = {k: (v or "").strip() for k, v in row.items() if k}
             node = row["node"]
-            if not node or "household" not in re.split(r"[;+|\s]+", row["role"].lower()):
+            roles = set(re.split(r"[;+|\s]+", row["role"].lower()))
+            if not node or "household" not in roles:
                 continue
             households.append(
                 Household(
@@ -139,6 +142,8 @@ def load_roster(path: str | Path) -> list[Household]:
                     address=row.get("address", ""),
                     people=row.get("people", ""),
                     notes=row.get("notes", ""),
+                    radio=row.get("radio", ""),
+                    can_assist="volunteer" in roles,
                 )
             )
         return households
