@@ -6,6 +6,7 @@ units=(mesh-workflow-worker mesh-radio-bridge mesh-coordinator-board)
 if [ "${1:-}" = --all ]; then
   sudo systemctl restart temporal-dev || true
   sleep 3
+  "$(dirname "$0")/search-attributes.sh" || true
   units=(temporal-dev "${units[@]}")
 fi
 sudo systemctl restart "${units[@]}" || true

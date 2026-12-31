@@ -120,8 +120,10 @@ From the laptop: `http://<mini-pc-ip>:8233` or `http://gateway1.local:8233`
 (`--all` restarts the dev server first, then the rest).
 
 The dev server registers the search attributes `MeshOfferNode` and
-`MeshVolunteerNode` (`--search-attribute` in `temporal-dev.service`); the
-workflows need them. Check with `temporal operator search-attribute list`.
+`MeshVolunteerNode` (`--search-attribute` in `temporal-dev.service`) and
+`scripts/search-attributes.sh` adds any that are missing from an existing
+database (`setup.sh` and `restart.sh --all` run it). Check with
+`temporal operator search-attribute list`.
 
 Settings live in `/etc/mesh/mesh.env` (`RADIO_PORT`, `TEMPORAL_ADDRESS`,
 `TEMPORAL_NAMESPACE`, `WORKFLOW_TASK_QUEUE`, `RADIO_TASK_QUEUE`,
@@ -155,7 +157,8 @@ D. **Radio unplug.** Pull the T3 USB, bridge unit should show failing
 is CP-2 (`!857853d0`), Luke Skywalker is CP-3 (`!857627cc`), and Chewbacca is
 the Help Box T3 (`!06d842b4`). Han and Leia are volunteers and CP-2 is the
 coordinator. The workflows and the board share one roster,
-`/opt/mesh/roster.csv` (columns in `workflows/meshflows/roster.py`).
+`/opt/mesh/roster.csv` (columns in `workflows/meshflows/roster.py`, plus
+`radio`: the short name the board shows on each card next to the node ID).
 
 To change the crew, edit `gateway/config/demo-roster.csv`, `git pull` on the
 mini PC, and run `./gateway/scripts/install-roster.sh`. It replaces the roster

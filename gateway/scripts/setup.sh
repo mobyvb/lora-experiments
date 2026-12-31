@@ -57,6 +57,7 @@ install -m 0644 "$here"/config/*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable temporal-dev.service mesh-workflow-worker.service mesh-radio-bridge.service mesh-coordinator-board.service
 systemctl restart temporal-dev.service mesh-workflow-worker.service mesh-radio-bridge.service mesh-coordinator-board.service || true
+"$here/scripts/search-attributes.sh" || true
 
 cat <<MSG
 Done. Next: sudo ufw allow from <LAN CIDR> to any port 22,7233,8080,8233 proto tcp && sudo ufw enable
