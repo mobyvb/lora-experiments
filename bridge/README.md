@@ -18,6 +18,9 @@ Help Box presses (`OK|HELP|HURT|BOOT <n>`) are signaled once per (sender, code, 
 within 10 minutes and answered with `ACK <code> <n>` after the signal succeeds, on
 every resend. Not here yet: [the other gaps](../docs/protocol.md#what-the-workflows-do-today).
 
+Known limitation: sends go one at a time and each holds the radio until the
+destination's ack (up to 25 s), so a slow or offline device delays later messages.
+
 ## Install and run
 
 ```bash
@@ -42,6 +45,9 @@ They use `meshbridge.fake.FakeInterface` instead of a serial port; one test runs
 the real workflows against it.
 
 ## Run on a laptop with a T3
+
+Install as under [Tests](#tests) first, and set `ROSTER_PATH` to a roster with your
+node IDs.
 
 1. `temporal server start-dev --db-filename state.db --search-attribute MeshOfferNode=Keyword --search-attribute MeshVolunteerNode=Keyword`
 2. `cd workflows && .venv/bin/python -m meshflows.workflow_worker`

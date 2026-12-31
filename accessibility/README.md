@@ -3,16 +3,17 @@
 Goal: a community where only one person is technical can use and rely on the
 system. Households never learn LoRa, Meshtastic or Temporal. These are design
 notes; what is built is in [help-box/](../help-box/README.md) and
-[coordinator-board/](../coordinator-board/README.md), none of it tested on radio
-or microcontroller hardware.
+[coordinator-board/](../coordinator-board/README.md).
 
 ## Rules for household interfaces
 
 - One press sends one fixed code. No menus, typing or settings in the home.
 - The device asks and the person answers.
 - "Sent" and "heard" look different: green only when the gateway has the press.
+  The colours are the design for a finished box; the Uno prototype uses its single
+  built-in LED with a distinct pattern per state ([help-box/](../help-box/README.md)).
 - Each button has a colour, a shape and a word.
-- Dark means broken: an idle box pulses slowly.
+- Dark means broken: an idle box blips its light every few seconds.
 
 ## Concepts, in build order
 
@@ -36,15 +37,15 @@ at 9600 baud; a XIAO RP2040 is the candidate board for a finished box.
 |---|---|---|
 | Provisioning | One command: flash, apply a golden config, name, add to roster, print label and card | Planned |
 | Factory test | Press each button; check the gateway heard and the box went green | Planned |
-| Roster | One file mapping node ID to household | Sample files only |
-| Health checks | Flag boxes silent 6 h, battery under 30%, or no check-in after reboot | Planned |
-| Drills | Monthly practice roll-call that dispatches nobody | Planned |
-| Coordinator board | One tile per household on the gateway's Wi-Fi | Built in simulation |
+| Roster | One file mapping node ID to household | Built |
+| Health checks | Flag boxes silent 6 h, battery under 30%, or no check-in after reboot | Built (silent 6 h and battery under 30%; no reboot check-in alert) |
+| Drills | Monthly practice roll-call that dispatches nobody | Built (started by hand; no monthly schedule) |
+| Coordinator board | One tile per household on the gateway's Wi-Fi | Built |
 | Printed cards | Household card, coordinator card, technical runbook | Planned |
 
 The Temporal Web UI is for the technical person only.
 
-Household card draft: "When it beeps, press the button that fits. Green light
+Household card draft (the design for a finished box): "When it beeps, press the button that fits. Green light
 means we heard you. Red light means we didn't hear you: press again, then go to
 your contact neighbour." Back: "Orange blink means low battery: plug it in. Box
 dark: call [technical person]."

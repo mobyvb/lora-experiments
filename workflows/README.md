@@ -9,6 +9,7 @@ real [radio bridge](../bridge/README.md) in production.
 | `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings). A silent household, HELP or HURT starts a `DispatchRequestWorkflow` (`req-<code>`) that outlives the roll-call |
 | `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; a bare `Y`, `N` or `DONE` from a volunteer finds its request by search attribute (several open: the sender is texted the codes); no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
 | `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes never heard, silent over 6 h or under 30% battery. Continues as new |
+| `NoticeWorkflow` | Sends one text for the router, such as the "Several open requests" prompt |
 
 ## Run
 
@@ -32,11 +33,11 @@ Tests (they spawn their own dev server): `.venv/bin/python -m pytest -q`.
 ## Roster
 
 One CSV keyed by node ID, shared with the board (`/opt/mesh/roster.csv`):
-`node,role,device,household,address,people,notes,lat,lon`. Roles are `household`,
+`node,role,device,household,address,people,notes,lat,lon,radio`. Roles are `household`,
 `volunteer`, `coordinator` and `technical`; a node may hold several, joined with `;`.
 `device` is `box` or `cardputer`: boxes get the short `RC <id>` line, Cardputers
-get readable text. The activities re-read the file when it changes. A `.json`
-roster is still accepted. `meshflows/roster.example.csv` is sample data; keep real rosters
+get readable text. The activities re-read the file when it changes. The roster
+is CSV (the board requires it). `meshflows/roster.example.csv` is sample data; keep real rosters
 out of git.
 
 ## Production worker
@@ -53,7 +54,7 @@ characters, within the Help Box's 8-character limit.
 
 ## Radio bridge contract
 
-Implemented by [bridge/](../bridge/README.md); it replaces `meshflows/simulator.py`:
+Implemented by [bridge/](../bridge/README.md); `meshflows/simulator.py` stands in for it in demos:
 
 - Register `send_text(node: str, text: str) -> None` on task queue `radio-gw1`,
   concurrency 1. Raise a retryable error on no ack. The workflows retry 5 times
@@ -72,5 +73,4 @@ Implemented by [bridge/](../bridge/README.md); it replaces `meshflows/simulator.
   `BOOT` and any other packet heard are recorded there too, at most once per node per
   10 minutes unless the packet carries a battery level.
 
-The Help Box needs more from the bridge and workflows than this:
-[protocol](../docs/protocol.md).
+Gaps in the Help Box protocol: [protocol](../docs/protocol.md#what-the-workflows-do-today).

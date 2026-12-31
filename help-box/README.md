@@ -20,6 +20,8 @@ Protocol: [docs/protocol.md](../docs/protocol.md). Design:
    ([WIRING.md](WIRING.md#pins)).
 3. Flash the sketch ([WIRING.md](WIRING.md#flashing-the-sketch)) and test by hand over the mesh
    ([WIRING.md](WIRING.md#testing-by-hand-over-the-mesh)).
+4. Add the T3's node ID to the [gateway roster](../gateway/README.md#8-end-to-end-demo) with role
+   `household`, device `box`.
 
 ## Tests (from this folder)
 
@@ -34,7 +36,7 @@ host_test/run.sh    # needs a C++ compiler and the .venv above; real clock, abou
 | Item | Behaviour |
 |---|---|
 | Light | The Uno's built-in LED. Hold: blinks faster as it fills. Sending: fast blink. Gave up: three flashes, repeating. Acknowledged: solid for 10 s. Roll-call: 1 s blink. Drill: double blink. Still looking: slow even blink. Help coming: mostly on. Low battery: short pulse. Idle: brief blip every 4 s |
-| Sound | Active buzzer: a beep at power-up, a long beep on acknowledgement, three beeps on giving up |
+| Sound | Active buzzer: a beep at power-up, a long beep on acknowledgement, three beeps on giving up. Roll-call: a short then a long beep, repeating every 30 s until a press. Drill: one short beep |
 | NeoPixel strip | Supported, off until `PIXEL_COUNT` is set; needs the Adafruit NeoPixel library |
 | Display priority | hold > failed > sending > acked > roll-call > drill > still-looking > coming > low battery > idle |
 | Gateway filter | `GATEWAY_NAME ""` accepts any sender |
