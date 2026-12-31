@@ -35,7 +35,7 @@ manual restart.
 ```mermaid
 flowchart LR
   subgraph field[Field radios]
-    cp[Cardputers and crew T3]
+    cp[Cardputer handhelds]
     subgraph hb[Help Box]
       btn[Arduino Uno + buttons] <-->|serial| hbt3[T3]
     end

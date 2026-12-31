@@ -181,7 +181,6 @@ Radio and workflow logs: `journalctl -u mesh-radio-bridge -u mesh-workflow-worke
 | Beelink (Ubuntu) + T3 #1 | Primary gateway: dev server, workflow worker, bridge on `radio-gw1`. |
 | Personal Ubuntu laptop | Second gateway: **not implemented.** Would run the bridge with `RADIO_TASK_QUEUE=radio-gw2` and `TEMPORAL_ADDRESS` pointing at the Beelink, but no workflow code retries through `radio-gw2`. Needs a spare T3 (two more are planned) plus workflow support. The server is not redundant: the SQLite dev server is single-host. |
 | Work Mac | Development only (simulated radio, own throwaway dev server). Sleeps and roams, so not a gateway. |
-| T3 #2 (t3-relay) | A crew member's radio, like the Cardputers; not a dedicated relay. |
 
 ## No internet
 All services talk only to localhost or the LAN. Install and `pip`/CLI

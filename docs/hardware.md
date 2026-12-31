@@ -9,7 +9,7 @@ damage it.
 
 | Device | Qty | Details | Role |
 |---|---|---|---|
-| LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, combined 868/915 board run as US, screen, no battery fitted, USB | Gateway (t3-gw), crew member's radio (t3-relay), Help Box radio (t3-help) |
+| LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, combined 868/915 board run as US, screen, no battery fitted, USB | Gateway (t3-gw), spare (t3-relay; could be a handheld via the phone app, not in v1), Help Box radio (t3-help) |
 | M5Stack Cardputer Mesh Kit | 3 | ESP32-S3, Cap LoRa-1262 (SX1262), GPS, keyboard, speaker, battery. All run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) | Handhelds: resident, volunteer, coordinator |
 | Beelink Mini S PC | 1 | Ubuntu 24.04 LTS installed | Primary gateway machine |
 | Personal Ubuntu laptop | 1 | | Optional second gateway |

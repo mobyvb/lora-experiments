@@ -15,7 +15,7 @@
 | Confirmed | Drills: `RollCallInput.drill` sends `RCD` and never escalates or dispatches |
 | Confirmed | One long-running `BoxHealthWorkflow` (continue-as-new) holds per-node last packet, battery, BOOT and last press of any code. The bridge signals it, at most about once per node per 10 min; a daily sweep texts the technical contact's Cardputer. An OK never clears an open HELP or HURT |
 | Confirmed | One roster CSV at `/opt/mesh/roster.csv`, keyed by node ID: role, `device` (box or cardputer), household, address, people, notes, lat, lon. The board and the workflows each parse it |
-| Confirmed | T3 roles: t3-gw gateway, t3-help Help Box, t3-relay a crew member's radio like the Cardputers. The gateway T3's short name is `GW1` |
+| Confirmed | T3 roles: t3-gw gateway, t3-help Help Box, t3-relay a spare, not part of v1. The gateway T3's short name is `GW1` |
 | Confirmed | Private channel `mesh-lab`, with `lora.channel_num 103` pinned on every node |
 | Confirmed | Beelink BIOS: State After G3 set to S0, so it powers on after AC loss |
 | Confirmed | A silent household, HELP or HURT in a roll-call starts a `DispatchRequestWorkflow` |
