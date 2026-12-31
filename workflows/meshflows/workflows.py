@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ActivityError, ChildWorkflowError
+from temporalio.exceptions import ActivityError, ChildWorkflowError, WorkflowAlreadyStartedError
 from temporalio.workflow import ParentClosePolicy
 
 with workflow.unsafe.imports_passed_through():
@@ -127,7 +127,7 @@ async def hand_off(
             parent_close_policy=ParentClosePolicy.ABANDON,
         )
         await handle.signal(DispatchRequestWorkflow.requested, msg)
-    except ChildWorkflowError:
+    except (ChildWorkflowError, WorkflowAlreadyStartedError):
         workflow.logger.warning("request %s was already started", code)
     return code
 

@@ -14,7 +14,9 @@ does both directions:
 - If the serial connection drops, the process exits non-zero and systemd
   restarts it.
 
-Not here yet: `ACK` replies to the Help Box ([gap](../docs/protocol.md#what-the-workflows-do-today)).
+Help Box presses (`OK|HELP|HURT|BOOT <n>`) are signaled once per (sender, code, `<n>`)
+within 10 minutes and answered with `ACK <code> <n>` after the signal succeeds, on
+every resend. Not here yet: [the other gaps](../docs/protocol.md#what-the-workflows-do-today).
 
 ## Install and run
 

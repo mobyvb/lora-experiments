@@ -315,6 +315,25 @@ async def test_hurt_after_ok_in_a_roll_call_still_starts_a_request(env):
     assert dispatch.volunteer_id == "v1"
 
 
+async def test_repeated_alert_after_ok_does_not_fail_the_roll_call(env):
+    nodes = {
+        **QUIET,
+        "!h1": SimNode(responder=replies("OK")),
+        "!h2": SimNode(responder=replies("OK", 3)),
+        "!v1": SimNode(responder=volunteer(True, done_after=0.2)), "!v2": SimNode(), "!v3": SimNode(),
+    }
+    async with rig(env, nodes, reply_timeout=5) as r:
+        async with r.mesh_worker():
+            handle = await r.start_rollcall()
+            while not r.radio.texts_to("!h1"):
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(0.5)
+            await r.route("!h1", "HELP", 81)
+            await r.route("!h1", "HELP", 82)  # a box resend carries a new packet id
+            result = await handle.result()
+    assert result.statuses["h1"] == m.HELP
+
+
 def test_non_code_text_is_not_parsed():
     from meshflows.router import parse
 

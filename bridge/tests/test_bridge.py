@@ -176,3 +176,76 @@ async def test_own_packets_are_not_heard(heard):
     iface, bridge = make(None)
     await bridge.handle_packet(text_packet("!me", "chat", 1, num=LOCAL_NUM))
     assert heard == []
+
+
+def acking(iface):
+    iface.on_send = lambda rid, *_: later(0.01, iface.deliver_response, rid, 0xAA)
+
+
+async def test_box_press_is_routed_by_code_and_acked(routed):
+    iface, bridge = make(routed)
+    acking(iface)
+    assert await bridge.handle_packet(text_packet("!a1", "HELP 28", 5)) == "signaled"
+    assert routed == [("!a1", "HELP", 5, None, None)]
+    assert iface.sent == [("!a1", "ACK HELP 28")]
+
+
+async def test_box_resend_is_acked_again_but_signaled_once(routed):
+    iface, bridge = make(routed)
+    acking(iface)
+    for pid in (5, 6, 7):  # each resend carries a new packet id
+        await bridge.handle_packet(text_packet("!a1", "HURT 3", pid))
+    assert len(routed) == 1
+    assert iface.sent == [("!a1", "ACK HURT 3")] * 3
+
+
+async def test_box_counter_wrap_after_expiry_signals_again(routed):
+    now = [0.0]
+    iface, bridge = make(routed)
+    bridge.dedupe = Deduper(ttl=600, clock=lambda: now[0])
+    acking(iface)
+    await bridge.handle_packet(text_packet("!a1", "OK 4", 1))
+    now[0] = 601
+    await bridge.handle_packet(text_packet("!a1", "OK 4", 2))
+    assert len(routed) == 2
+
+
+async def test_failed_signal_is_not_acked_and_the_resend_retries(monkeypatch):
+    iface, bridge = make(None)
+    acking(iface)
+    attempts = []
+
+    async def flaky(client, node, text, packet_id, **kw):
+        attempts.append(text)
+        if len(attempts) == 1:
+            raise RuntimeError("server down")
+        return "started"
+
+    monkeypatch.setattr("meshbridge.bridge.route_inbound", flaky)
+    with pytest.raises(RuntimeError):
+        await bridge.handle_packet(text_packet("!a1", "HELP 9", 1))
+    assert iface.sent == []
+    assert await bridge.handle_packet(text_packet("!a1", "HELP 9", 2)) == "started"
+    assert iface.sent == [("!a1", "ACK HELP 9")]
+
+
+async def test_boot_is_acked_and_control_characters_are_dropped(routed):
+    iface, bridge = make(routed)
+    acking(iface)
+    await bridge.handle_packet(text_packet("!a1", "\x00BOOT 0\r\n", 1))
+    assert routed[0][1] == "BOOT" and iface.sent == [("!a1", "ACK BOOT 0")]
+
+
+async def test_free_text_and_unrelated_codes_are_not_acked(routed):
+    iface, bridge = make(routed)
+    acking(iface)
+    await bridge.handle_packet(text_packet("!a1", "HELP water", 1))
+    await bridge.handle_packet(text_packet("!a1", "OK", 2))
+    await bridge.handle_packet(text_packet("!a1", "\x00", 3))
+    assert [c[1] for c in routed] == ["HELP water", "OK", "\x00"]
+    assert iface.sent == []
+
+
+async def test_a_lost_ack_does_not_fail_handling(routed):
+    iface, bridge = make(routed)  # nothing acks the ACK
+    assert await bridge.handle_packet(text_packet("!a1", "OK 1", 1)) == "signaled"

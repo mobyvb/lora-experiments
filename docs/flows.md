@@ -59,7 +59,7 @@ sequenceDiagram
 ```
 
 - The request outlives the roll-call (parent close policy `ABANDON`) and continues as in [scenario 2](#2-help-request-with-bare-replies). A silent household is sent no request updates.
-- A HELP or HURT from a household that already answered OK also starts a request while the roll-call is running. A second such message while that request is open fails the `RollCallWorkflow`.
+- A HELP or HURT from a household that already answered OK also starts a request while the roll-call is running.
 - The board reads the `households`, `details` and `drill` queries. **Reset board** terminates the running roll-call (and with it the household checks) and every running `DispatchRequestWorkflow`, and hides earlier runs. It leaves `box-health` running.
 
 ## 2. Help request with bare replies
@@ -154,7 +154,7 @@ A `NEED` sent during a drill, or a `HELP` sent after the drill finishes, is a re
 
 ## 4. Help Box press
 
-The Uno writes `<code> <n>` to its T3, which broadcasts it on channel 0. The gateway does **not** send `ACK`, so the box resends on its own schedule and then shows red.
+The Uno writes `<code> <n>` to its T3, which broadcasts it on channel 0. The bridge ACKs each press after the signal succeeds, and the box clears its pending press.
 
 ```mermaid
 sequenceDiagram
@@ -173,22 +173,22 @@ sequenceDiagram
   T->>B: LoRa, channel 0
   B->>BH: signal pressed (HELP)
   alt roll-call running
-    B->>RC: signal reply (HELP, arg 28)
+    B->>RC: signal reply (HELP)
   else no roll-call
     B->>D: signal-with-start req-#lt;code#gt;
     D->>T: "Request #lt;code#gt; received, finding help"<br/>(box ignores it)
   end
-  B--xU: ACK HELP 28 (not built)
-  loop resend at 30, 90 and 210 s after the first send
-    U->>B: "HELP 28" again (via the T3)
-  end
-  Note over U: no ACK: red at 240 s
+  B->>T: "ACK HELP 28" (DM, after the signal succeeded)
+  T->>U: ACK HELP 28
+  Note over U: green for 10 s
 ```
 
-- `BOOT` follows the same resend schedule, so the box shows red about four minutes after power-up.
-- The bridge deduplicates by packet ID, so outside a roll-call each resend of `HELP` or `HURT` starts another request.
-- During a roll-call, `OK` followed by `HELP` or `HURT` fails the `RollCallWorkflow` on the first resend (see [scenario 1](#1-roll-call)).
-- `ACK`, `RC END`, `COMING`, `STILL LOOKING` and `DONE` to the box are not built. See [protocol.md](protocol.md#what-the-workflows-do-today).
+If the ACK is lost, the box resends at 30, 90 and 210 s with the same `<n>`; the bridge ACKs every copy and signals only the first.
+
+- `BOOT` is ACKed the same way.
+- The bridge dedupes the signal on (node, code, `<n>`) for 10 minutes, recorded only after the signal succeeds; a failed signal is not ACKed, so the next resend retries it.
+- The workflows receive the code without `<n>`.
+- `RC END`, `COMING`, `STILL LOOKING` and `DONE` to the box are not built. See [protocol.md](protocol.md#what-the-workflows-do-today).
 
 ## 5. Durability: unplugged radio and power cut
 

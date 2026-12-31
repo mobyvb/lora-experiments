@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 from concurrent.futures import Future
 from typing import Any
@@ -15,6 +16,9 @@ from meshflows.health import record_heard
 from meshflows.router import route_inbound
 
 log = logging.getLogger("bridge")
+
+BOX_PRESS = re.compile(r"(OK|HELP|HURT|BOOT) (\d{1,2})", re.IGNORECASE)
+ACKED = {"signaled", "started", "duplicate", "recorded"}
 
 
 class Deduper:
@@ -62,12 +66,17 @@ class RadioBridge:
         self._clock = clock
         self._heard_at: dict[str, float] = {}
         self._positions: dict[int, tuple[float, float]] = {}
+        self._send_lock = asyncio.Lock()
 
     # Outbound
 
     @activity.defn(name="send_text")
     async def send_text(self, node: str, text: str) -> None:
         """Sends a DM and returns once the destination acks; raises (retryable) otherwise."""
+        async with self._send_lock:
+            await self._send_text(node, text)
+
+    async def _send_text(self, node: str, text: str) -> None:
         loop = asyncio.get_running_loop()
         done: asyncio.Future[str] = loop.create_future()
 
@@ -145,12 +154,36 @@ class RadioBridge:
         if self.dedupe.seen(key):
             return "duplicate"
         lat, lon = self._position(node, num)
+        press = BOX_PRESS.fullmatch("".join(c for c in text if c.isprintable()).strip())
+        if press:
+            outcome = await self._box_press(node, press[1].upper(), press[2], packet_id, lat, lon)
+            self.dedupe.add(key)
+            return outcome
         outcome = await route_inbound(
             self.client, node, text, packet_id, lat=lat, lon=lon,
             tuning=self.tuning, mesh_queue=self.mesh_queue,
         )
         self.dedupe.add(key)
         log.info("inbound %s %r -> %s", node, text, outcome)
+        return outcome
+
+    async def _box_press(self, node, code, n, packet_id, lat, lon) -> str:
+        """A Help Box press: signal once per (node, code, n), ACK every copy after the signal succeeded."""
+        press_key = ("press", node, code, n)
+        outcome = "duplicate"
+        if not self.dedupe.seen(press_key):
+            outcome = await route_inbound(
+                self.client, node, code, packet_id, lat=lat, lon=lon,
+                tuning=self.tuning, mesh_queue=self.mesh_queue,
+            )
+            if outcome not in ACKED:
+                return outcome
+            self.dedupe.add(press_key)
+        log.info("inbound %s %s %s -> %s", node, code, n, outcome)
+        try:
+            await self.send_text(node, f"ACK {code} {n}")
+        except Exception as e:  # the box resends and gets ACKed again
+            log.warning("ACK to %s failed: %s", node, e)
         return outcome
 
     async def _heard(self, node: str, decoded: dict) -> None:
