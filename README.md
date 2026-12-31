@@ -7,10 +7,10 @@ text; Temporal workflows on a gateway machine run the multi-step processes on to
 **Status:** six radios (three T3s, three Cardputers) are flashed and message each
 other on a private channel. The gateway runs on a Beelink with its T3 and comes
 back by itself after a power cut or a replugged radio. Roll-calls and help
-requests have run end to end with two Cardputers
+requests have run end to end with the Cardputers
 ([gateway/README.md](gateway/README.md#8-end-to-end-demo)). The
-Help Box prototype works over the mesh on a breadboard but has not run against
-the gateway yet.
+Help Box prototype's presses reach the gateway and are acknowledged; its
+roll-call and drill handling is tested in simulation only.
 
 ## Why Temporal
 
@@ -65,7 +65,7 @@ port.
 | [gateway/](gateway/README.md) | Mini PC OS, systemd services, udev rule, setup scripts | Running on the Beelink; reboot, power-pull, no-internet and replug tests pass |
 | [workflows/](workflows/README.md) | Roll-call, dispatch and box-health workflows, plus a simulated radio | Run on hardware with Cardputers |
 | [bridge/](bridge/README.md) | Radio bridge: owns the gateway T3, `send_text` with ack, inbound text to the workflows | Running on the Beelink with the gateway T3 |
-| [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Uno prototype works over the mesh; not yet run against the gateway |
+| [help-box/](help-box/README.md) | Three-button household box: sketch, wiring, gateway simulator | Uno prototype on a breadboard; presses acknowledged by the gateway |
 | [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Running on the Beelink |
 
 Design notes: [accessibility/](accessibility/README.md). Reference:

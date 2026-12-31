@@ -12,12 +12,11 @@ damage it.
 | LILYGO LoRa32 T3 v1.6.1 | 3 | SX1276, combined 868/915 board run as US, screen, no battery fitted, USB | Gateway (t3-gw), spare (t3-relay; could be a handheld via the phone app, not in v1), Help Box radio (t3-help) |
 | M5Stack Cardputer Mesh Kit | 3 | ESP32-S3, Cap LoRa-1262 (SX1262), GPS, keyboard, speaker, battery. All run the same Cardputer-ADV build ([inventory](../radios/README.md#inventory)) | Handhelds: resident, volunteer, coordinator |
 | Beelink Mini S PC | 1 | Ubuntu 24.04 LTS installed | Primary gateway machine |
-| Personal Ubuntu laptop | 1 | | Optional second gateway |
 | Work Mac laptop | 1 | Sleeps and roams | Development only |
 | Arduino Uno | 1 | ATmega328P, 5 V; built-in LED, active buzzer, push switches on a breadboard | Help Box companion |
 | 3D printer | 1 | | Cases and input parts |
 
-A spare or second gateway needs a fourth T3; two more are planned.
+A second gateway would need another T3.
 
 ## T3 band
 

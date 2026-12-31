@@ -44,13 +44,14 @@ host_test/run.sh    # needs a C++ compiler and the .venv above; real clock, abou
 
 ## Tested on hardware
 
-Uno and T3 on a breadboard, with another node standing in for the gateway:
+Uno and T3 on a breadboard, against the gateway or another node standing in for it:
 
 - Switches; OK tap; HELP and INJURED hold.
 - Box → T3 → mesh: `BOOT`, `OK`, `HELP` and `HURT` arrive as clean text.
 - Mesh → T3 → box: `ACK <code> <n>` stops resends; other text is ignored.
 - Resend with the same number 30 s after an unanswered press.
-- Buzzer beeps; the LED while holding, sending and acknowledged.
+- Buzzer beeps, and the light pattern for each state.
+- Against the gateway: a press reaches it and the bridge's `ACK` stops the resends.
 
 ## Not tested
 

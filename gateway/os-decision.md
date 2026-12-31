@@ -6,7 +6,7 @@ runbook). Headless, no desktop, no snaps needed.
 
 | Option | Verdict | Why |
 |---|---|---|
-| Ubuntu 24.04 LTS | Pick | Supported to 2029, in-kernel cp210x/ch34x drivers, plain systemd + udev + apt, same OS as the personal Ubuntu laptop so one runbook serves both gateways. |
+| Ubuntu 24.04 LTS | Pick | Supported to 2029, in-kernel cp210x/ch34x drivers, plain systemd + udev + apt. |
 | Kubuntu 25 | No | Interim release: about nine months of updates, and a KDE desktop nobody needs on an always-on box. |
 | Fedora Kinoite | No | Immutable KDE desktop. Rollback is nice, but custom units under /opt and a serial device hit SELinux labelling and rpm-ostree layering for no gain on a single-purpose box. |
 | Bazzite | No | Gaming-oriented immutable image (Steam, handheld tweaks). Wrong target. |

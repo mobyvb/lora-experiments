@@ -181,7 +181,7 @@ sequenceDiagram
   end
   B->>T: "ACK HELP 28" (DM, after the signal succeeded)
   T->>U: ACK HELP 28
-  Note over U: green for 10 s
+  Note over U: light solid for 10 s
 ```
 
 If the ACK is lost, the box resends at 30, 90 and 210 s with the same `<n>`; the bridge ACKs every copy and signals only the first.

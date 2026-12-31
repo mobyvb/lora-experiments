@@ -68,8 +68,8 @@ Format rules:
 - Resend `RC` with the same id until answered or timed out (a repeat makes the box
   ask again).
 - Send requester feedback in order: `STILL LOOKING` shows over `COMING`, so send
-  `COMING` again after it once a volunteer is assigned. Either clears red; `DONE`
-  does not clear red.
+  `COMING` again after it once a volunteer is assigned. Either clears the gave-up
+  pattern; `DONE` does not.
 - Health sweep: `BOOT` plus T3 device telemetry; flag silent over 6 h or battery
   under 30%. The box itself sends nothing about power.
 
