@@ -184,8 +184,12 @@ class TemporalBackend:
                 log.warning("box health query failed", exc_info=True)
                 snap.notices.append("Couldn't read box health from the gateway.")
             return
+        reset_at = self._reset_at()
         for node, box in boxes.items():
             heard = box.get("last_heard")
+            # A reset forgets what was heard before it.
+            if heard and datetime.fromtimestamp(heard, timezone.utc) < reset_at:
+                continue
             snap.health[node] = m.Health(
                 node,
                 datetime.fromtimestamp(heard, timezone.utc) if heard else None,

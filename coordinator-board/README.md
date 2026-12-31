@@ -1,7 +1,7 @@
 # Coordinator board
 
 A local web page for the neighbourhood coordinator: one tile per household
-(OK / needs help / injured / no answer / box silent), help requests, box
+(OK / needs help / injured / no answer / radio silent), help requests, device
 problems, and buttons to start a roll-call or a drill and to mark a household
 visited. It refreshes every 5 seconds.
 
@@ -69,7 +69,7 @@ set it in `/etc/mesh/mesh.env`. Never commit a real roster.
 | Roll-call state and drill flag | `rollcall-active` description and `drill` query |
 | Tiles: status, last press, linked request | `households` and `details` queries on the roll-call |
 | Help requests | `status` query on each `DispatchRequestWorkflow` from the last day |
-| Box problems | `boxes` query on `box-health` |
+| Device problems | `boxes` query on `box-health` |
 | Visited marks | `BOARD_STATE` file |
 
 A drill never pages volunteers; a silent household ends as NO ANSWER. A drill

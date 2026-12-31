@@ -186,7 +186,7 @@
     <h1>Falcon crew check</h1>
     <div class="tip">
       <button type="button" class="info" aria-label="What is this page?" aria-expanded="false" aria-describedby="tip-page"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-page" role="tooltip" hidden><div>This page shows every crew member's Help Box. It updates by itself every few seconds.</div></div>
+      <div class="bubble" id="tip-page" role="tooltip" hidden><div>This page shows every crew member. It updates by itself every few seconds.</div></div>
     </div>
   </div>
   <div class="heading">
@@ -210,8 +210,8 @@
           <li><span class="HURT"><span aria-hidden="true">✚</span> INJURED</span> Someone is hurt.</li>
           <li><span class="WAITING"><span aria-hidden="true">…</span> NO ANSWER YET</span> Waiting for them to press a button.</li>
           <li><span class="NO_ANSWER"><span aria-hidden="true">?</span> NO ANSWER</span> They didn't answer. Except in a drill, a volunteer is asked to check.</li>
-          <li><span class="SILENT"><span aria-hidden="true">✕</span> BOX SILENT</span> We haven't heard from their box in over 6 hours.</li>
-          <li><span class="NONE"><span aria-hidden="true">○</span> NOT CHECKED</span> Not part of the latest roll-call.</li>
+          <li><span class="SILENT"><span aria-hidden="true">✕</span> RADIO SILENT</span> We haven't heard from their radio in over 6 hours.</li>
+          <li><span class="NONE"><span aria-hidden="true">○</span> NOT HEARD FROM</span> Nothing heard since the board was reset, or not part of the latest roll-call.</li>
         </ul>
         <p>Help requests</p>
         <ul>
@@ -255,10 +255,10 @@
 <div class="panels">
 <section id="health" class="panel" hidden>
   <div class="heading">
-    <h2>Box problems</h2>
+    <h2>Device problems</h2>
     <div class="tip">
-      <button type="button" class="info" aria-label="What is Box problems?" aria-expanded="false" aria-describedby="tip-health"><i aria-hidden="true">i</i></button>
-      <div class="bubble" id="tip-health" role="tooltip" hidden><div>Boxes we haven't heard from in 6 hours, or with a battery under 30%. Ask them to plug the box in, or tell the network operator.</div></div>
+      <button type="button" class="info" aria-label="What is Device problems?" aria-expanded="false" aria-describedby="tip-health"><i aria-hidden="true">i</i></button>
+      <div class="bubble" id="tip-health" role="tooltip" hidden><div>Radios we haven't heard from in 6 hours, or with a battery under 30%. Ask them to charge or switch on the radio, or tell the network operator.</div></div>
     </div>
   </div>
   <div id="problems"></div>
@@ -391,9 +391,9 @@ function render(board) {
   const list = el("ul");
   for (const p of board.health) {
     const detail = p.message.charAt(0).toLowerCase() + p.message.slice(1);
-    list.append(el("li", `${p.name} — ${p.kind === "silent" ? "box " : ""}${detail}`));
+    list.append(el("li", `${p.name} — ${p.kind === "silent" ? "radio " : ""}${detail}`));
   }
-  const fine = board.health_known ? "All boxes OK" : "Box health is not available";
+  const fine = board.health_known ? "All devices OK" : "Device health is not available";
   $("problems").replaceChildren(board.health.length ? list : el("p", fine));
   $("health").hidden = false;
 

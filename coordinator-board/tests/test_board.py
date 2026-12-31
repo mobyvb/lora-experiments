@@ -21,10 +21,10 @@ def test_board_has_a_tile_with_a_word_per_household(client):
     tiles = client.get("/api/board").json()["tiles"]
     assert len(tiles) == 5
     assert all(t["word"] for t in tiles)
-    assert tiles[4]["word"] == "BOX SILENT"
+    assert tiles[4]["word"] == "RADIO SILENT"
 
 
-def test_health_lists_silent_and_low_battery_boxes(client):
+def test_health_lists_silent_and_low_battery_radios(client):
     health = client.get("/api/board").json()["health"]
     assert [(p["name"], p["message"]) for p in health] == [
         ("R2-D2", "Battery 22%"),

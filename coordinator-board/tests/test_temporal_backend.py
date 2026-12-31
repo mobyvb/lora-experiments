@@ -137,3 +137,11 @@ def test_radio_notice_when_nothing_polls_the_radio_queue(tmp_path):
 
 def test_no_radio_notice_while_the_bridge_polls(tmp_path):
     assert not any("radio" in n for n in radio_notices(tmp_path, [10]))
+
+
+def test_reset_forgets_what_was_heard_before_it(tmp_path):
+    boxes = {"!a": {"last_heard": STARTED.timestamp(), "battery": 20}}
+    client = FakeClient({"households": {}, "details": {}, "boxes": boxes})
+    backend = make(tmp_path, client)
+    backend._reset_path.write_text(datetime(2026, 2, 1, tzinfo=timezone.utc).isoformat())
+    assert asyncio.run(backend.snapshot(HOUSEHOLDS)).health == {}

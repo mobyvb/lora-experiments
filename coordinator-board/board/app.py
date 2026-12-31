@@ -20,10 +20,10 @@ WORDS = {
     m.HURT: "INJURED",
     m.HELP: "NEEDS HELP",
     m.NO_ANSWER: "NO ANSWER",
-    m.SILENT: "BOX SILENT",
+    m.SILENT: "RADIO SILENT",
     m.WAITING: "NO ANSWER YET",
     m.OK: "OK",
-    m.NONE: "NOT CHECKED",
+    m.NONE: "NOT HEARD FROM",
 }
 
 # Also the display order.
