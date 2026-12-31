@@ -197,7 +197,7 @@ Back up state by stopping the service and copying `/var/lib/temporal/dev.db`.
 |---|---|
 | T3 USB id | Gateway T3-1 is a CH9102 (`1a86:55d4`, serial `58DD013553`); same IDs on macOS and Linux. Other T3s may be CP210x; serial uniqueness across boards unchecked, so the default rule pins the physical port. |
 | `synchronous=FULL` | Whether it is needed over the default: the power-pull test decides. |
-| Second-gateway failover | Not implemented. `meshflows` does not read `RADIO_TASK_QUEUE` or `WORKFLOW_TASK_QUEUE`; queue names are fixed in `workflows/meshflows/models.py`. |
+| Second-gateway failover | Not implemented. The worker reads `RADIO_TASK_QUEUE` and `WORKFLOW_TASK_QUEUE`, but workflows always send on the default radio queue. |
 
 macOS only: if the `temporal` CLI returns an oauth error against a local server
 (a config profile causes it), prefix the command with

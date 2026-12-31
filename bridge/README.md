@@ -14,8 +14,7 @@ does both directions:
 - If the serial connection drops, the process exits non-zero and systemd
   restarts it.
 
-Not here yet: the Help Box protocol (ACK replies, BOOT, telemetry), pending
-decisions in [docs/decisions.md](../docs/decisions.md).
+Not here yet: `ACK` replies to the Help Box ([gap](../docs/protocol.md#what-the-workflows-do-today)).
 
 ## Install and run
 

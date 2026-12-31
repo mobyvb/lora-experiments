@@ -26,7 +26,7 @@ reliability. On a single gateway box it survives crashes and reboots, not a dead
 disk.
 
 In practice: a roll-call was started while the gateway T3 was unplugged, so its
-send step kept retrying. The Beelink was then power-cycled. Once it was back up,
+send step waited for the radio. The Beelink was then power-cycled. Once it was back up,
 the roll-call resumed by itself and all three Cardputers got their ping, with no
 manual restart.
 
@@ -71,7 +71,7 @@ port.
 | [coordinator-board/](coordinator-board/README.md) | Web page with one tile per household | Running on the Beelink |
 
 Design notes: [accessibility/](accessibility/README.md). Reference:
-[hardware](docs/hardware.md), [protocol](docs/protocol.md),
+[demo flows](docs/flows.md), [hardware](docs/hardware.md), [protocol](docs/protocol.md),
 [decisions and open questions](docs/decisions.md).
 
 ## Build it yourself

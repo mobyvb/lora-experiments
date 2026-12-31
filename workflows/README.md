@@ -8,7 +8,7 @@ real [radio bridge](../bridge/README.md) in production.
 | `RollCallWorkflow` | Starts one child per household, keeps the live tally, a per-node `households` query and a `drill` query, texts the coordinator a summary. `drill: true` sends `RCD`, records answers and pages nobody |
 | `HouseholdCheckWorkflow` | Pings, waits, re-pings (2 pings). A silent household, HELP or HURT starts a `DispatchRequestWorkflow` (`req-<code>`) that outlives the roll-call |
 | `DispatchRequestWorkflow` | Offers a request to volunteers nearest first; a bare `Y`, `N` or `DONE` from a volunteer finds its request by search attribute (several open: the sender is texted the codes); no taker texts the coordinator. `status` query reports requester, need, volunteer, assigned and closed times |
-| `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes silent over 6 h or under 30% battery. Continues as new |
+| `BoxHealthWorkflow` | One long-running workflow (`box-health`): last heard, battery, BOOT and last press per node. A daily sweep texts the technical contact about boxes never heard, silent over 6 h or under 30% battery. Continues as new |
 
 ## Run
 

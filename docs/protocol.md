@@ -110,7 +110,9 @@ messages, so the bridge parses one vocabulary. Open.
 | Area | Today | Protocol needs |
 |---|---|---|
 | Argument after HELP | Read as the need | It is the press counter |
+| Roll-call ping to a box | `RC <id>` without the bell character | With the bell |
 | Pings | 2, then escalate | Resend until answered or deadline |
+| Dedupe | By packet ID, so each box resend is new; outside a roll-call every resend starts another request | On (node, code, n) |
 | Second reply from a household | A HELP or HURT after OK starts a request; other repeats ignored | Later press wins |
 | ACK, `RC END` | None | Required |
 | Requester feedback | Free-text sentences | `COMING`, `STILL LOOKING`, `DONE` |
