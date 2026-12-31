@@ -15,7 +15,7 @@ A genuine Uno shows up on macOS as `/dev/cu.usbmodem*`; clones usually as
 | D2 | **OK** switch, other leg to GND | Tap. Internal pull-up, no resistor |
 | D3 | **HELP** switch, other leg to GND | Hold 1 s |
 | D4 | **INJURED** switch, other leg to GND | Hold 1 s. Sends `HURT` |
-| D13 | Built-in **L** LED | The only light. Not PWM, so the idle "breathing" is off |
+| D13 | Built-in **L** LED | The only light. Not PWM, so idle is a short blip instead of breathing |
 | D7 | Red LED (optional) | Through ~330 Ω to GND; set `LED_RED_PIN 7`. Without it, red states (hold, failed) show on L |
 | D8 | Active buzzer red lead, through **100 Ω** | Black lead to GND. The buzzer draws over 20 mA on its own; the resistor keeps the pin safe |
 | D11 | T3 **IO4** (T3 TX) | SoftwareSerial RX, direct wire |

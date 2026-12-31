@@ -27,6 +27,10 @@ const uint32_t ACK_SHOW_MS = 10000;
 const uint32_t ROLL_CALL_SOUND_MS = 30000;
 const uint8_t LINE_MAX_LEN = 63;
 
+#ifndef digitalPinHasPWM
+#define digitalPinHasPWM(p) true
+#endif
+
 #if PIXEL_COUNT > 0
 #include <Adafruit_NeoPixel.h>
 Adafruit_NeoPixel strip(PIXEL_COUNT, PIXEL_PIN, NEO_GRB + NEO_KHZ800);
@@ -504,7 +508,35 @@ bool holdBlink() {
   return lit;
 }
 
+// Breathing needs PWM; other pins get a short blip.
+uint8_t idleLevel(uint32_t t) {
+  if (digitalPinHasPWM(LED_GREEN_PIN)) return breathe(t, 4000, 30);
+  return blinkOn(t, 4000, 50) ? 255 : 0;
+}
+
+#if LED_RED_PIN < 0
+// With one light, each view needs its own on/off pattern.
+bool singleLedOn(View v, uint32_t t) {
+  switch (v) {
+    case VIEW_HOLD: return holdBlink();
+    case VIEW_FAILED: return t % 1500 < 500 && blinkOn(t % 1500, 200, 100);
+    case VIEW_SENDING: return blinkOn(t, 250, 125);
+    case VIEW_ACKED: return true;
+    case VIEW_ASKING: return blinkOn(t, 1000, 500);
+    case VIEW_DRILL: return doubleBlink(t);
+    case VIEW_STILL_LOOKING: return blinkOn(t, 2000, 1000);
+    case VIEW_COMING: return blinkOn(t, 2000, 1700);
+    case VIEW_LOW_BATTERY: return blinkOn(t, 2300, 300);
+    default: return false;
+  }
+}
+#endif
+
 void showLeds(View v, uint32_t t) {
+#if LED_RED_PIN < 0
+  uint8_t level = v == VIEW_IDLE ? idleLevel(t) : singleLedOn(v, t) ? 255 : 0;
+  writeLeds(level, false);
+#else
   uint8_t green = 0;
   bool red = false;
   switch (v) {
@@ -526,9 +558,10 @@ void showLeds(View v, uint32_t t) {
       break;
     case VIEW_COMING: green = blinkOn(t, 2000, 1000) ? 255 : 0; break;
     case VIEW_LOW_BATTERY: red = blinkOn(t, 2300, 300); break;
-    case VIEW_IDLE: green = breathe(t, 4000, 30); break;
+    case VIEW_IDLE: green = idleLevel(t); break;
   }
   writeLeds(green, red);
+#endif
 }
 
 #if PIXEL_COUNT > 0

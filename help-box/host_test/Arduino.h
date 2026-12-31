@@ -23,6 +23,7 @@ struct __FlashStringHelper; typedef const char* PGM_P;
 #define HIGH 1
 #define INPUT_PULLUP 2
 #define OUTPUT 1
+#define digitalPinHasPWM(p) ((p)==3||(p)==5||(p)==6||(p)==9||(p)==10||(p)==11)
 extern int pins[32];
 inline uint32_t millis(){ timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (uint32_t)(t.tv_sec*1000+t.tv_nsec/1000000); }
 inline int digitalRead(int p){return pins[p];}

@@ -33,7 +33,7 @@ host_test/run.sh    # needs a C++ compiler and the .venv above; real clock, abou
 
 | Item | Behaviour |
 |---|---|
-| Light | The Uno's built-in LED: fast blink while sending or after giving up, solid for 10 s when acknowledged, faster blinking as a hold fills |
+| Light | The Uno's built-in LED. Hold: blinks faster as it fills. Sending: fast blink. Gave up: three flashes, repeating. Acknowledged: solid for 10 s. Roll-call: 1 s blink. Drill: double blink. Still looking: slow even blink. Help coming: mostly on. Low battery: short pulse. Idle: brief blip every 4 s |
 | Sound | Active buzzer: a beep at power-up, a long beep on acknowledgement, three beeps on giving up |
 | NeoPixel strip | Supported, off until `PIXEL_COUNT` is set; needs the Adafruit NeoPixel library |
 | Display priority | hold > failed > sending > acked > roll-call > drill > still-looking > coming > low battery > idle |
@@ -48,7 +48,7 @@ Uno and T3 on a breadboard, with another node standing in for the gateway:
 - Box → T3 → mesh: `BOOT`, `OK`, `HELP` and `HURT` arrive as clean text.
 - Mesh → T3 → box: `ACK <code> <n>` stops resends; other text is ignored.
 - Resend with the same number 30 s after an unanswered press.
-- Buzzer beeps and built-in LED patterns, including the blinking as a hold fills.
+- Buzzer beeps; the LED while holding, sending and acknowledged.
 
 ## Not tested
 
