@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -210,6 +211,12 @@ class TemporalBackend:
             snap.requests_known = False
             snap.notices.append("Couldn't list help requests from the gateway.")
             return
+        # A cancelled request is gone, not an unknown one.
+        runs = [
+            r
+            for r in runs
+            if r.status not in (WorkflowExecutionStatus.TERMINATED, WorkflowExecutionStatus.CANCELED)
+        ]
         # Concurrent, so a missing worker costs one timeout rather than one per request.
         snap.requests = list(await asyncio.gather(*(self._request(run) for run in runs)))
 
@@ -250,6 +257,27 @@ class TemporalBackend:
         except WorkflowAlreadyStartedError:
             raise ActionError("A roll-call is already running.") from None
         return "Drill started." if drill else "Roll-call started."
+
+    async def cancel_roll_call(self) -> str:
+        """Stop the running roll-call or drill."""
+        await self._terminate(ROLLCALL_ID, "Cancelled from the board", "No roll-call is running.")
+        return "Roll-call cancelled."
+
+    async def cancel_request(self, code: str) -> str:
+        """Stop one help request."""
+        if not re.fullmatch(r"[0-9a-z]{1,16}", code):
+            raise ActionError("That request isn't open.")
+        await self._terminate(f"req-{code}", "Cancelled from the board", "That request isn't open.")
+        return f"Request {code} cancelled."
+
+    async def _terminate(self, workflow_id: str, reason: str, not_running: str) -> None:
+        client = await self._connect()
+        try:
+            await client.get_workflow_handle(workflow_id).terminate(reason, rpc_timeout=RPC_TIMEOUT)
+        except RPCError as e:
+            if e.status in (RPCStatusCode.NOT_FOUND, RPCStatusCode.FAILED_PRECONDITION):
+                raise ActionError(not_running) from None
+            raise
 
     async def reset(self) -> str:
         """Stop running roll-calls and requests, and hide everything started before now."""

@@ -2,8 +2,8 @@
 
 A local web page for the neighbourhood coordinator: one tile per household
 (OK / needs help / injured / no answer / radio silent), help requests, device
-problems, and buttons to start a roll-call or a drill and to mark a household
-visited. It refreshes every 5 seconds.
+problems, and buttons to start or cancel a roll-call or a drill, cancel a help
+request, and mark a household visited. It refreshes every 5 seconds.
 
 ## Run it on a laptop (fake data, no radio or Temporal needed)
 

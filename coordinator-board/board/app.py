@@ -47,6 +47,12 @@ class RollCallRequest(BaseModel):
     drill: bool
 
 
+class CancelRequest(BaseModel):
+    """Body of POST /api/cancel-request."""
+
+    code: str
+
+
 class VisitedRequest(BaseModel):
     """Body of POST /api/visited."""
 
@@ -177,6 +183,14 @@ def create_app(backend: Backend, roster: m.RosterFile, backend_name: str) -> Fas
     @app.post("/api/rollcall")
     async def rollcall(req: RollCallRequest):
         return await act(backend.start_roll_call(req.drill))
+
+    @app.post("/api/cancel-rollcall")
+    async def cancel_rollcall():
+        return await act(backend.cancel_roll_call())
+
+    @app.post("/api/cancel-request")
+    async def cancel_request(req: CancelRequest):
+        return await act(backend.cancel_request(req.code))
 
     @app.post("/api/reset")
     async def reset():

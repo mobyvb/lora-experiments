@@ -22,6 +22,14 @@ class Backend(Protocol):
         """Record a visit and return a message for the coordinator."""
         ...
 
+    async def cancel_roll_call(self) -> str:
+        """Stop the running roll-call or drill and return a message for the coordinator."""
+        ...
+
+    async def cancel_request(self, code: str) -> str:
+        """Stop one help request and return a message for the coordinator."""
+        ...
+
     async def reset(self) -> str:
         """Clear the board back to a blank state (prototype only)."""
         ...

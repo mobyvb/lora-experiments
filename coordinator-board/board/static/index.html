@@ -243,6 +243,9 @@
   </div>
 </div>
 <div class="actions">
+  <div class="action" id="cancel-action" hidden>
+    <button type="button" id="cancel">Cancel roll-call</button>
+  </div>
   <div class="action">
     <button type="button" id="reset">Reset board (prototype)</button>
     <div class="tip">
@@ -312,6 +315,8 @@ function ago(iso, now) {
 }
 
 function renderRollCall(rc) {
+  $("cancel-action").hidden = !rc.active;
+  $("cancel").textContent = rc.drill ? "Cancel drill" : "Cancel roll-call";
   const line = $("rollcall");
   let text = "No roll-call yet";
   if (rc.active) text = `${rc.drill ? "Drill" : "Roll-call"} running since ${time(rc.started_at)}`;
@@ -374,6 +379,15 @@ function requestRow(r) {
   if (r.assigned_at) detail += ` · assigned ${time(r.assigned_at)}`;
   if (r.status === "COMPLETED" && r.closed_at) detail += ` · closed ${time(r.closed_at)}`;
   row.append(el("span", r.word, "word"), el("span", detail));
+  if (r.status !== "COMPLETED") {
+    const cancel = el("button", "Cancel request");
+    cancel.type = "button";
+    cancel.setAttribute("aria-label", `Cancel request ${r.code}`);
+    cancel.onclick = () => {
+      if (confirm(`Cancel request ${r.code}? No volunteer will be asked about it again.`)) post("/api/cancel-request", { code: r.code }, cancel);
+    };
+    row.append(cancel);
+  }
   return row;
 }
 
@@ -462,6 +476,10 @@ $("start").onclick = () => {
 };
 $("drill").onclick = () => {
   if (confirm("Start a practice drill? No volunteers will be sent.")) post("/api/rollcall", { drill: true }, $("drill"));
+};
+
+$("cancel").onclick = () => {
+  if (confirm("Cancel the running roll-call or drill? Crew who haven't answered stay as they are.")) post("/api/cancel-rollcall", {}, $("cancel"));
 };
 
 $("reset").onclick = () => {

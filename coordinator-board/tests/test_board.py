@@ -143,3 +143,18 @@ def test_roster_radio_name_reaches_the_tile(tmp_path):
     houses = m.load_roster(path)
     assert [h.radio for h in houses] == ["cp-1", ""]
     assert [h.can_assist for h in houses] == [True, False]
+
+
+def test_cancel_roll_call_stops_a_running_drill(client):
+    assert client.post("/api/cancel-rollcall").status_code == 409
+    client.post("/api/rollcall", json={"drill": True})
+    assert client.get("/api/board").json()["roll_call"]["active"]
+    assert client.post("/api/cancel-rollcall").json() == {"message": "Roll-call cancelled."}
+    assert not client.get("/api/board").json()["roll_call"]["active"]
+
+
+def test_cancel_request_removes_it_from_the_board(client):
+    assert client.post("/api/cancel-request", json={"code": "3f2a"}).status_code == 200
+    codes = [r["code"] for r in client.get("/api/board").json()["requests"]]
+    assert "3f2a" not in codes
+    assert client.post("/api/cancel-request", json={"code": "3f2a"}).status_code == 409

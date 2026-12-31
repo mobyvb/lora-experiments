@@ -18,11 +18,16 @@ class FakeDescription:
 
 
 class FakeHandle:
+    terminated: list = []
+
     def __init__(self, queries):
         self.queries = queries
 
     async def describe(self, **kwargs):
         return FakeDescription()
+
+    async def terminate(self, reason=None, **kwargs):
+        self.terminated.append(reason)
 
     async def query(self, name, **kwargs):
         result = self.queries[name]
@@ -145,3 +150,20 @@ def test_reset_forgets_what_was_heard_before_it(tmp_path):
     backend = make(tmp_path, client)
     backend._reset_path.write_text(datetime(2026, 2, 1, tzinfo=timezone.utc).isoformat())
     assert asyncio.run(backend.snapshot(HOUSEHOLDS)).health == {}
+
+
+def test_cancel_roll_call_terminates_the_active_roll_call(tmp_path):
+    FakeHandle.terminated = []
+    message = asyncio.run(make(tmp_path, FakeClient()).cancel_roll_call())
+    assert message == "Roll-call cancelled." and FakeHandle.terminated == ["Cancelled from the board"]
+
+
+def test_cancel_request_rejects_odd_codes(tmp_path):
+    from board.backend import ActionError
+
+    for code in ("", "a b", "x' OR 1=1"):
+        try:
+            asyncio.run(make(tmp_path, FakeClient()).cancel_request(code))
+        except ActionError:
+            continue
+        raise AssertionError(code)

@@ -50,6 +50,10 @@ class StubBackend:
         self._started = started
         self._drill = drill
         self._visited: set[str] = set()
+        self._cancelled = False
+
+    def _running(self) -> bool:
+        return self._elapsed() < ACTIVE_SECONDS and not self._cancelled
 
     def _elapsed(self) -> float:
         return (datetime.now(timezone.utc) - self._started).total_seconds()
@@ -87,7 +91,7 @@ class StubBackend:
         elapsed = self._elapsed()
         snap = m.Snapshot(
             roll_call=m.RollCall(
-                active=elapsed < ACTIVE_SECONDS,
+                active=elapsed < ACTIVE_SECONDS and not self._cancelled,
                 roll_call_id=f"stub-{self._runs}",
                 drill=self._drill,
                 started_at=self._started,
@@ -105,10 +109,25 @@ class StubBackend:
 
     async def start_roll_call(self, drill: bool) -> str:
         """Restart the script."""
-        if self._elapsed() < ACTIVE_SECONDS:
+        if self._running():
             raise ActionError("A roll-call is already running.")
         self._begin(datetime.now(timezone.utc), drill)
         return "Drill started." if drill else "Roll-call started."
+
+    async def cancel_roll_call(self) -> str:
+        """Mark the scripted roll-call as stopped."""
+        if not self._running():
+            raise ActionError("No roll-call is running.")
+        self._cancelled = True
+        return "Roll-call cancelled."
+
+    async def cancel_request(self, code: str) -> str:
+        """Drop one of the fixed demo requests."""
+        kept = [r for r in self.requests if r.code != code]
+        if len(kept) == len(self.requests):
+            raise ActionError("That request isn't open.")
+        self.requests = kept
+        return f"Request {code} cancelled."
 
     async def reset(self) -> str:
         """Back to the starting demo state."""
